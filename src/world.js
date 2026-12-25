@@ -55,6 +55,13 @@ function solidDist(s, p, n) {
   _w.copy(s.b).sub(s.a); const t = Math.min(1, Math.max(0, _v.copy(p).sub(s.a).dot(_w) / _w.lengthSq())); n.copy(p).sub(_w.multiplyScalar(t).add(s.a)); const d = n.length() || 1e-6; n.multiplyScalar(1 / d); return d - s.rad;
 }
 
+/** The tree whose branches hang over this point, if any. */
+const CONE = { PineA: [1.05, 5.6, 1.8], PineB: [.68, 3.95, 1.4] };
+export function foliageAt(p) {
+  for (const s of solids) { if (s.type !== 'trunk' || !s.tree) continue; const [y0, y1, R] = CONE[s.tree.name], k = s.tree.sc, r = Math.hypot(p.x - s.x, p.z - s.z); if (r > R * k) continue; const y = (p.y - groundAt(s.x, s.z)) / k; if (y > y0 && y < y1 && r / k < R * (1 - (y - y0) / (y1 - y0)) + .12) return s; }
+  return null;
+}
+
 /** Push a sphere out of the world. Returns the last thing it touched, or null. */
 export const hit = { normal: new THREE.Vector3(), kind: '', solid: null };
 export function resolve(p, r, skipGround) {
@@ -165,7 +172,7 @@ export function buildWorld(scene, W, tex, renderer) {
   for (const [x, z, yaw] of [[5.8, -9.5, .7], [-17, 21, 2.1], [30, 12, -.4]]) { const y = put('Log', x, z, 1.15, yaw, .04), d = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(1.3 * 1.15), c = new THREE.Vector3(x, y + .2, z); addCapsule(c.clone().sub(d), c.clone().add(d), .245); taken.push([x, z, 1.6]); }
   for (const t of taken.slice()) if (R() < .5) { const a = R() * 6.28, r = t[2] * .7 + .35; put('Fern', t[0] + Math.cos(a) * r, t[1] + Math.sin(a) * r, .7 + R() * .6, R() * 6.28, .02); }
   for (const [k, L] of Object.entries(buckets)) { const name = k.split(':')[0], im = new THREE.InstancedMesh(geo[name], /Boulder|Log/.test(name) ? mat : leafy, L.length); L.forEach((m, i) => im.setMatrixAt(i, m)); im.computeBoundingSphere(); im.receiveShadow = true; im.name = name; scene.add(im); out.trees.push(im); for (const s of solids) if (s.tree?.key === k) s.tree.im = im; }
-  out.leafy = leafy; out.geo = geo;
+  out.leafy = leafy; out.bark = mat; out.geo = geo;
   // only what stands near you casts a shadow: a handful of invisible stand-ins, refilled as you move
   const all = Object.entries(buckets).flatMap(([k, L]) => L.map(m => ({ n: k.split(':')[0], m, x: m.elements[12], z: m.elements[14] }))), ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), stand = {}, at = new THREE.Vector3(1e9, 0, 0);
   for (const n of new Set(all.map(t => t.n))) { const im = stand[n] = new THREE.InstancedMesh(geo[n], ghost, 14); im.castShadow = true; im.frustumCulled = false; im.count = 0; scene.add(im); }

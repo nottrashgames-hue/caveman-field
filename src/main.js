@@ -5,6 +5,7 @@ import { Caveman, GRIP, basis, EYE, GAP } from './caveman.js';
 import { Mover } from './move.js';
 import { Rock, Toolbar, Chips } from './items.js';
 import { Trees } from './trees.js';
+import { Wood, STACK } from './wood.js';
 import * as snd from './audio.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), UP = V(0, 1, 0);
@@ -16,13 +17,14 @@ const scene = new THREE.Scene(), HAZE = 0xd3e9ea; scene.background = new THREE.C
 const rig = new THREE.Group(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .04, 460); rig.add(camera); scene.add(rig);
 const sun = new THREE.DirectionalLight(0xffedcb, 2.7), SUN = V(-.52, .62, .42).normalize(); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 50 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02; scene.add(sun, sun.target, new THREE.HemisphereLight(0xd4e8ff, 0x7d9a6a, 1.65));
 
-const load = (() => { const g = new GLTFLoader(), t = new THREE.TextureLoader(); let done = 0; const tick = p => p.then(r => { $('bar').style.width = ++done / 6 * 100 + '%'; return r; }); return { m: n => tick(g.loadAsync(`assets/${n}.glb`)), t: n => tick(t.loadAsync(`assets/${n}.png`)) }; })();
-let trees, man, mover, rock, bar, chips, world, ready = false;
+const VER = new URL(import.meta.url).search;                                // files carry the build number, so a headset never mixes old and new
+const load = (() => { const g = new GLTFLoader(), t = new THREE.TextureLoader(); let done = 0; const tick = p => p.then(r => { $('bar').style.width = ++done / 6 * 100 + '%'; return r; }); return { m: n => tick(g.loadAsync(`assets/${n}.glb${VER}`)), t: n => tick(t.loadAsync(`assets/${n}.png${VER}`)) }; })();
+let trees, wood, man, mover, rock, bar, chips, world, ready = false;
 try {
   const [gw, gm, gt, gr, tg, td] = await Promise.all([load.m('world'), load.m('caveman'), load.m('toolbar'), load.m('rock'), load.t('ground_grass'), load.t('ground_dirt')]);
   await Promise.race([document.fonts.load('900 100px "Londrina Solid"').catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
   world = buildWorld(scene, gw, { grass: tg, dirt: td }, renderer); man = new Caveman(gm); scene.add(man.root);
-  const rm = gr.scene.getObjectByProperty('isMesh', true); rm.material = new THREE.MeshLambertMaterial({ map: crisp(rm.material.map) }); rm.position.set(0, 0, 0); rock = new Rock(rm, scene); bar = new Toolbar(gt, rm); bar.root.visible = false; scene.add(bar.root); chips = new Chips(scene); trees = new Trees(world, scene, chips, snd); mover = new Mover(rig); sign(gw); ready = true;
+  const rm = gr.scene.getObjectByProperty('isMesh', true); rm.material = new THREE.MeshLambertMaterial({ map: crisp(rm.material.map) }); rm.position.set(0, 0, 0); rock = new Rock(rm, scene); bar = new Toolbar(gt, rm); bar.root.visible = false; scene.add(bar.root); chips = new Chips(scene); trees = new Trees(world, scene, chips, snd); wood = new Wood(world, scene, bar, snd); trees.onDrop = (p, d, n) => wood.drop(p, d, n); wood.onGain = n => { const i = 1 + ((n - 1) / STACK | 0), el = document.querySelectorAll('#hot div')[i]; el.innerHTML = `<img src="assets/wood${1 + (n - 1) % STACK}.png${VER}" alt="Wood">`; buzz('L', .3, 30); buzz('R', .3, 30); }; mover = new Mover(rig); sign(gw); ready = true;
 } catch (e) { console.error(e); $('status').textContent = 'The field failed to load. Check your connection and reload.'; }
 
 function sign(gw) {
@@ -125,11 +127,11 @@ document.querySelector('#hot div').addEventListener('click', useRock);
 
 // ---------------------------------------------------------------- loop
 const size = () => { if (renderer.xr.isPresenting) return; camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth > innerHeight ? 58 : 72; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); }; addEventListener('resize', size); size();
-window.game = { trees, THREE, renderer, scene, camera, rig, man, mover, rock, bar, world, pc, hands, eye, hits: [], groundAt, chips, get mode() { return mode; }, enterVR, playHere, useRock, stats: { ms: 0, q: 1 } };
+window.game = { trees, wood, THREE, renderer, scene, camera, rig, man, mover, rock, bar, world, pc, hands, eye, hits: [], groundAt, chips, get mode() { return mode; }, enterVR, playHere, useRock, stats: { ms: 0, q: 1 } };
 let last = 0; renderer.setAnimationLoop((now, frame) => {
   if (!ready) return; const raw = Math.min(.1, (now - last) / 1000 || .016), dt = Math.min(raw, .034); last = now; time += dt; const t0 = performance.now();
   if (mode === 'vr' && frame) vrFrame(dt, frame); else if (mode !== 'vr') pcFrame(dt);
-  const before = rock.state, S = rock.hand; feel(rock.update(dt), before === 'hand' && mode === 'vr' ? S : null); trees.update(dt, time); chips.update(dt); shade(eye); grassAround(eye); world.shadeNear(eye); snd.listen(eye, man.yaw, mode === 'vr' ? mover.speed : Math.hypot(pc.vel.x, pc.vel.z));
+  const before = rock.state, S = rock.hand; feel(rock.update(dt), before === 'hand' && mode === 'vr' ? S : null); trees.update(dt, time); wood.update(dt, eye); chips.update(dt); shade(eye); grassAround(eye); world.shadeNear(eye); snd.listen(eye, man.yaw, mode === 'vr' ? mover.speed : Math.hypot(pc.vel.x, pc.vel.z));
   renderer.render(scene, camera); const st = window.game.stats; st.ms += (performance.now() - t0 - st.ms) * .05;
   // too slow on a screen: drop to plain pixels. Too slow in a headset: thin the grass
   if (mode !== 'vr' && renderer.getPixelRatio() > 1) { slow += ((raw > .024 ? 1 : 0) - slow) * .02; if (++tick % 90 === 0 && slow > .5) { renderer.setPixelRatio(1); slow = 0; } }

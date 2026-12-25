@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import { resolve, hit, groundAt } from './world.js';
+import { resolve, hit, groundAt, foliageAt } from './world.js';
 import { K } from './caveman.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V(), b = V(), q = new THREE.Quaternion();
-export const SLOTS = 6, BIG = 1.1;                     // the rock is drawn a little over size to fill his hand
+export const SLOTS = 6, BIG = .92;                    // the rock is drawn a little over size to fill his hand
 
 /** The rock. In a slot, in a hand, or loose in the world. */
 export class Rock {
-  constructor(mesh, scene) { this.mesh = mesh; this.scene = scene; mesh.castShadow = true; mesh.receiveShadow = true; this.state = 'slot'; this.hand = ''; this.vel = V(); this.spin = V(); this.r = .07 * K * BIG; this.still = 0; this.trail = V(); this.cool = 0; this.peak = 0; this.touch = false; }
-  hold(S, man) { this.state = 'hand'; this.hand = S; man.bone['HandSocket' + S].add(this.mesh); this.mesh.position.copy(man.arm[S].out).multiplyScalar(.066); this.mesh.quaternion.identity(); this.mesh.scale.setScalar(BIG); this.mesh.visible = true; this.trail.set(0, -99, 0); this.peak = 0; }
-  toss(v, spin) { this.mesh.getWorldPosition(a); this.mesh.getWorldQuaternion(q); this.scene.add(this.mesh); this.mesh.position.copy(a); this.mesh.quaternion.copy(q); this.mesh.scale.setScalar(K * BIG); this.vel.copy(v); this.spin.copy(spin); this.state = 'loose'; this.hand = ''; this.still = 0; }
+  constructor(mesh, scene) { this.mesh = mesh; this.scene = scene; mesh.castShadow = true; mesh.receiveShadow = true; this.state = 'slot'; this.hand = ''; this.vel = V(); this.spin = V(); this.r = .07 * K * BIG; this.still = 0; this.trail = V(); this.cool = 0; this.peak = 0; this.touch = false; this.ready = true; this.leafed = null; }
+  hold(S, man) { this.state = 'hand'; this.hand = S; man.bone['HandSocket' + S].add(this.mesh); this.mesh.position.copy(man.arm[S].out).multiplyScalar(.05); this.mesh.quaternion.identity(); this.mesh.scale.setScalar(BIG); this.mesh.visible = true; this.trail.set(0, -99, 0); this.peak = 0; }
+  toss(v, spin) { this.mesh.getWorldPosition(a); this.mesh.getWorldQuaternion(q); this.scene.add(this.mesh); this.mesh.position.copy(a); this.mesh.quaternion.copy(q); this.mesh.scale.setScalar(K * BIG); this.vel.copy(v); this.spin.copy(spin); this.state = 'loose'; this.hand = ''; this.still = 0; this.leafed = null; }
   stow() { this.state = 'slot'; this.hand = ''; this.mesh.removeFromParent(); }
   world(out) { return this.mesh.getWorldPosition(out); }
 
@@ -17,14 +17,15 @@ export class Rock {
   update(dt) {
     this.cool -= dt;
     if (this.state === 'hand') {                                    // clubbing things with it
-      this.world(a); const v = this.trail.y > -90 ? b.copy(a).sub(this.trail).length() / Math.max(dt, .001) : 0; this.peak = Math.max(v, this.peak * Math.exp(-dt * 14)); this.trail.copy(a); const c = resolve(b.copy(a), this.r * 1.25), was = this.touch; this.touch = !!c;      // the hand stops dead at the bark, so judge a blow by the speed just before
-      if (c && !was && this.peak > 1 && this.cool <= 0) { const v = this.peak; this.cool = .22; this.peak = 0; return { solid: c.solid, kind: c.kind, v: Math.min(v, 9), pos: a.clone(), normal: c.normal.clone(), held: true }; } return null;
+      this.world(a); const v = this.trail.y > -90 ? b.copy(a).sub(this.trail).length() / Math.max(dt, .001) : 0; this.peak = Math.max(v, this.peak * Math.exp(-dt * 14)); this.trail.copy(a); const c = resolve(b.copy(a), this.r + .05), was = this.touch; this.touch = !!c;      // the hand stops dead at the bark, so judge a blow by the speed just before
+      if (c && !was && this.peak > 1 && this.cool <= 0) { const v = this.peak; this.cool = .22; this.peak = 0; return { solid: c.solid, kind: c.kind, v: Math.min(v, 9), pos: a.clone(), normal: c.normal.clone(), held: true }; }
+      if (v < .8) this.ready = true; const s = !c && this.ready && v > 1.5 && this.cool <= 0 && foliageAt(a); if (s) { this.ready = false; this.cool = .3; return { solid: s, kind: 'leaf', v: Math.min(v * 1.2, 9), pos: a.clone(), normal: V(0, 1, 0), held: true }; } return null;
     }
     if (this.state !== 'loose' || this.still > .6) return null;
     const p = this.mesh.position; let out = null; const n = Math.min(8, Math.max(1, Math.ceil(this.vel.length() * dt / .05))), h = dt / n;
     for (let i = 0; i < n; i++) {
-      this.vel.y -= 9.8 * h; p.addScaledVector(this.vel, h); const c = resolve(p, this.r); if (!c) continue;
-      const into = this.vel.dot(c.normal); if (into < 0) { const hard = -into; if (hard > .9 && !out) out = { solid: c.solid, kind: c.kind, v: hard, pos: p.clone(), normal: c.normal.clone() }; const e = c.kind === 'ground' ? .22 : .42; this.vel.addScaledVector(c.normal, -into * (1 + (hard > .7 ? e : 0))); a.copy(this.vel).addScaledVector(c.normal, -this.vel.dot(c.normal)); this.vel.addScaledVector(a, -Math.min(1, c.kind === 'ground' ? (hard > .7 ? .28 : 5.5 * h) : .1)); this.spin.set(a.z, 0, -a.x).multiplyScalar(1 / this.r); }
+      this.vel.y -= 9.8 * h; p.addScaledVector(this.vel, h); const c = resolve(p, this.r); if (!c) { const s = !out && this.vel.length() > 3 && foliageAt(p); if (s && s !== this.leafed) { this.leafed = s; out = { solid: s, kind: 'leaf', v: this.vel.length(), pos: p.clone(), normal: V(0, 1, 0) }; this.vel.multiplyScalar(.8); } continue; }
+      const into = this.vel.dot(c.normal); if (into < 0) { const hard = -into; if (hard > .9 && (!out || out.kind === 'leaf')) out = { solid: c.solid, kind: c.kind, v: hard, pos: p.clone(), normal: c.normal.clone() }; const e = c.kind === 'ground' ? .22 : .42; this.vel.addScaledVector(c.normal, -into * (1 + (hard > .7 ? e : 0))); a.copy(this.vel).addScaledVector(c.normal, -this.vel.dot(c.normal)); this.vel.addScaledVector(a, -Math.min(1, c.kind === 'ground' ? (hard > .7 ? .28 : 5.5 * h) : .1)); this.spin.set(a.z, 0, -a.x).multiplyScalar(1 / this.r); }
     }
     const w = this.spin.length(); if (w > .01) this.mesh.quaternion.premultiply(q.setFromAxisAngle(a.copy(this.spin).multiplyScalar(1 / w), w * dt)).normalize();
     this.still = this.vel.length() < .22 && p.y - groundAt(p.x, p.z) < .12 ? this.still + dt : 0; if (p.y < -30) this.stow(); return out;
@@ -38,6 +39,7 @@ export class Toolbar {
     for (let i = 0; i < SLOTS; i++) { const g = new THREE.Mesh(new THREE.CircleGeometry(.029, 8, Math.PI / 8), new THREE.MeshBasicMaterial({ color: 0x4f9bd0, transparent: true, opacity: 0, depthWrite: false })); g.position.set((i - 2.5) * .086, 0, .0112); this.root.add(g); this.glow.push(g); }
     const r = rockMesh.clone(); r.material = rockMesh.material.clone(); r.material.transparent = true; r.scale.setScalar(.40); r.rotation.set(.35, .6, .5); r.position.copy(this.slot(0, a)).z += .016; r.castShadow = false; this.root.add(r); this.icon[0] = r; this.hover = [-1, -1];
   }
+  flash(i) { this.glow[i].material.opacity = 1; }
   slot(i, out) { return out.set((i - 2.5) * .086, 0, .016); }
   /** Nearest slot. An empty hand is drawn toward the rock's slot, so a sloppy reach still finds it. */
   near(p, empty) { let best = -1, bd = .085; for (let i = 0; i < SLOTS; i++) { const d = this.root.localToWorld(this.slot(i, b)).distanceTo(p) * (empty && i === 0 ? .62 : 1); if (d < bd) { bd = d; best = i; } } return best; }
@@ -45,7 +47,7 @@ export class Toolbar {
     this.dip += ((speed > 2.6 ? .17 : 0) - this.dip) * (1 - Math.exp(-dt * 7));
     this.root.position.set(eye.x + Math.sin(yaw) * .40, eye.y - .40 - this.dip, eye.z + Math.cos(yaw) * .40); this.root.rotation.set(0, 0, 0); this.root.quaternion.setFromAxisAngle(a.set(0, 1, 0), yaw + Math.PI).multiply(q.setFromAxisAngle(b.set(1, 0, 0), -.92)); this.root.updateMatrixWorld(true);
     const icon = this.icon[0], out = rock.state !== 'slot'; icon.material.opacity = out ? .28 : 1; icon.material.depthWrite = !out; icon.rotation.y = .6 + (this.hover.includes(0) ? time * 1.6 : 0);
-    this.glow.forEach((g, i) => { const want = i === 0 && rock.state === 'hand' ? .75 : this.hover.includes(i) ? .55 : 0; g.material.opacity += (want - g.material.opacity) * (1 - Math.exp(-dt * 16)); });
+    this.glow.forEach((g, i) => { const want = i === 0 && rock.state === 'hand' ? .75 : this.hover.includes(i) ? .55 : 0; g.material.opacity += (want - g.material.opacity) * (1 - Math.exp(-dt * (want > g.material.opacity ? 16 : 5))); });
   }
 }
 

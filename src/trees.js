@@ -19,10 +19,10 @@ export class Trees {
   /** e: an impact on a trunk. Returns true when that blow fells the tree. */
   hit(e, eye) {
     const t = e.solid.tree; if (!t || t.down) return false; if (!t.mesh) this.#wake(t, e.solid);
-    const p = t.mesh.worldToLocal(a.copy(e.pos)), k = KIND[t.name], y = THREE.MathUtils.clamp(p.y, k.lo, k.hi); if (t.cut === undefined) t.cut = y;
-    const power = THREE.MathUtils.clamp(e.v / 5, .45, 1.6); t.hp -= power; const hurt = Math.min(1, 1 - t.hp / k.hp); this.#carve(t, Math.atan2(p.x, p.z), t.cut + (y - t.cut) * .3, power / k.hp, hurt);
-    t.shake = .5; t.push.set(e.pos.x - t.x, 0, e.pos.z - t.z).normalize().negate(); t.hurt = hurt;
-    const n = c.copy(t.push).negate().setY(.35).normalize(); this.chips.burst(e.pos, n, 'cut', 2 + power * 2.5); this.chips.burst(b.set(t.x, e.pos.y + 1.1, t.z), UP, 'leaf', 1 + power * 1.5);
+    const leaf = e.kind === 'leaf', p = t.mesh.worldToLocal(a.copy(e.pos)), k = KIND[t.name], y = THREE.MathUtils.clamp(p.y, k.lo, k.hi); if (t.cut === undefined) t.cut = y;
+    const power = THREE.MathUtils.clamp(e.v / 5, .45, 1.6) * (leaf ? .75 : 1); t.hp -= power; const hurt = Math.min(1, 1 - t.hp / k.hp); this.#carve(t, Math.atan2(p.x, p.z), t.cut + (y - t.cut) * .3, power / k.hp, hurt);
+    t.shake = .6; t.push.set(e.pos.x - t.x, 0, e.pos.z - t.z).normalize().negate(); t.hurt = hurt;
+    const n = c.copy(t.push).negate().setY(.35).normalize(); if (leaf) b.set(t.x, groundAt(t.x, t.z) + t.cut * t.sc, t.z).addScaledVector(t.push, -.16); this.chips.burst(leaf ? b : e.pos, n, 'cut', 2 + power * 2.5); this.chips.burst(b.set(t.x, e.pos.y + 1.1, t.z), UP, 'leaf', 1 + power * 1.5);
     if (t.hp > 0) return false; this.#fell(t, eye); return true;
   }
 
@@ -76,11 +76,11 @@ export class Trees {
   update(dt, time) {
     for (const t of this.hurt) {
       if (t.mesh) {                                                       // shudder, and lean once it is nearly through
-        if (t.shake <= 0 && t.still) continue; t.shake = Math.max(0, t.shake - dt); t.still = t.shake === 0; const lean = Math.max(0, t.hurt - .5) * .09, w = Math.sin(time * 46) * .022 * t.shake * (1 + t.hurt); t.mesh.quaternion.setFromAxisAngle(a.crossVectors(UP, t.push), lean * -1 + w).multiply(t.rest); continue;
+        if (t.shake <= 0 && t.still) continue; t.shake = Math.max(0, t.shake - dt); t.still = t.shake === 0; const lean = Math.max(0, t.hurt - .5) * .09, w = Math.sin(time * 46) * .035 * t.shake * (1 + t.hurt); t.mesh.quaternion.setFromAxisAngle(a.crossVectors(UP, t.push), lean * -1 + w).multiply(t.rest); continue;
       }
       const f = t.fall; if (!f) { this.hurt.delete(t); continue; }
       if (f.ang < f.end || f.vel < 0) {
-        f.vel += 2.1 * Math.sin(Math.min(f.ang, 1.57)) * dt; f.ang += f.vel * dt; if (f.ang >= f.end && f.vel > 0) { f.ang = f.end; if (f.vel > .5) { this.snd.crash(b.copy(f.top.position).addScaledVector(t.dir, t.len * .5), f.vel); for (let i = 1; i < 6; i++) { b.copy(f.top.position).addScaledVector(t.dir, t.len * i / 5); b.y = groundAt(b.x, b.z) + .2; this.chips.burst(b, UP, i % 2 ? 'leaf' : 'ground', 4); } } f.vel = f.vel > .5 ? f.vel * -.16 : 0; }
+        f.vel += 2.1 * Math.sin(Math.min(f.ang, 1.57)) * dt; f.ang += f.vel * dt; if (f.ang >= f.end && f.vel > 0) { f.ang = f.end; if (f.vel > .5) { this.snd.crash(b.copy(f.top.position).addScaledVector(t.dir, t.len * .5), f.vel); for (let i = 1; i < 6; i++) { b.copy(f.top.position).addScaledVector(t.dir, t.len * i / 5); b.y = groundAt(b.x, b.z) + .2; this.chips.burst(b, UP, i % 2 ? 'leaf' : 'ground', 4); } } if (!f.dropped) { f.dropped = true; this.onDrop?.(b.set(t.x, groundAt(t.x, t.z) + .3, t.z), t.dir, t.name === 'PineA' ? 4 : 2); } f.vel = f.vel > .5 ? f.vel * -.16 : 0; }
       }
       if (f.vel === 0) f.rest += dt; const gone = Math.max(0, f.rest - 6); if (gone) f.top.scale.setScalar(Math.max(.001, t.sc * (1 - gone / .7))); f.top.quaternion.setFromAxisAngle(f.axis, f.ang).multiply(f.from);
       if (gone > .7) { this.scene.remove(f.top); f.top.geometry.dispose(); t.fall = null; }

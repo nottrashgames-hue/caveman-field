@@ -99,13 +99,14 @@ def wood(g, axis, cross, R=WOOD, base=2, w=.035, L=.45):                 # flat 
 
 # ------------------------------------------------------------ the caveman
 ARM, X0, CUT = 1.25, .20, .600                                           # arm stretch, where it starts, where the old hand is cut off
+HS = .66                                                                # hand size against the cage below
 stretch = lambda x: x if abs(x) < X0 else math.copysign(X0 + (abs(x) - X0) * ARM, x)
 WX = stretch(CUT)
 
 def hand_cage(s):
     """Box-modelled hand: broad palm, two heavy fingers, one thumb. x runs down the arm, -y is the thumb side."""
     V, F, W = [], [], []
-    def v(x, y, z, **w): V.append((s * (WX + x), .012 + y, .361 + z)); W.append(w); return len(V) - 1
+    def v(x, y, z, **w): V.append((s * (WX + x * HS), .012 + y * HS, .361 + z * HS)); W.append(w); return len(V) - 1
     Y = [(-.049, -.018, .018, .049), (-.066, -.016, .016, .066), (-.088, -.012, .012, .086), (-.092, -.010, .010, .088)]; X = [.020, .055, .115, .178]; T = [.040, .040, .043, .036]; B = [-.036, -.040, -.040, -.030]
     top, bot = [], []
     for i in range(4):
@@ -138,7 +139,7 @@ def build_body(o, skin):
         elif v.co.z < 0: v.co.x *= 1.5; v.co.y = .004 + (v.co.y - .004) * 1.5; v.co.z = 0
     for v in bm.verts:
         x = v.co.x; v.co.x = stretch(x)
-        if abs(x) > X0 + .02: k = min(1, (abs(x) - X0 - .02) / .12); f = 1 + .10 * k; v.co.y = .012 + (v.co.y - .012) * f; v.co.z = .362 + (v.co.z - .362) * f
+        if abs(x) > X0 + .02: k = min(1, (abs(x) - X0 - .02) / .12); f = 1 - .14 * k; v.co.y = .012 + (v.co.y - .012) * f; v.co.z = .362 + (v.co.z - .362) * f
     for s in (1, -1):
         cv, cf, cw = hand_cage(s); m = bpy.data.meshes.new('h'); m.from_pydata(cv, [], cf); q = bmesh.new(); q.from_mesh(m); bmesh.ops.recalc_face_normals(q, faces=q.faces); q.to_mesh(m); q.free(); h = bpy.data.objects.new('h', m); bpy.context.scene.collection.objects.link(h)
         names = sorted({k for w in cw for k in w}); [h.vertex_groups.new(name=n) for n in names]
@@ -190,7 +191,7 @@ def rig_bones(arm):
     for S, s in (('L', 1), ('R', -1)):
         def put(n, head, tail=None):
             b = E[n + '.' + S]; roll = b.z_axis.copy(); d = b.tail - b.head; h = Vector(head); t = h + d if tail is None else Vector(tail); b.head, b.tail = h, t; b.align_roll(roll)
-        p = lambda x, y, z: (s * (WX + x), .012 + y, .361 + z); L = lambda n: E[n + '.' + S]
+        p = lambda x, y, z: (s * (WX + x * HS), .012 + y * HS, .361 + z * HS); L = lambda n: E[n + '.' + S]
         for n in ('UpperArm', 'ForeArm'): b = L(n); put(n, (stretch(b.head.x), b.head.y, b.head.z), (stretch(b.tail.x), b.tail.y, b.tail.z))
         put('Hand', p(.03, 0, 0), p(.12, 0, 0)); L('ForeArm').tail = L('Hand').head
         put('Index1', p(.186, -.055, .002), p(.255, -.061, -.008)); put('Index2', p(.255, -.061, -.008), p(.325, -.067, -.030)); put('Grip1', p(.186, .052, .002), p(.255, .058, -.008)); put('Grip2', p(.255, .058, -.008), p(.325, .063, -.030))
@@ -205,7 +206,7 @@ def caveman():
         c = 0
         if 'ArmWrap' in n: c = sum(v.co.x for v in o.data.vertices) / len(o.data.vertices)
         for v in o.data.vertices:
-            if c: v.co.x = stretch(c) + (v.co.x - c) * 1.15 - math.copysign(.035, c); v.co.y = .012 + (v.co.y - .012) * 1.12; v.co.z = .362 + (v.co.z - .362) * 1.12
+            if c: v.co.x = stretch(c) + (v.co.x - c) * 1.15 - math.copysign(.035, c); v.co.y = .012 + (v.co.y - .012) * .88; v.co.z = .362 + (v.co.z - .362) * .88
             else: v.co.x = stretch(v.co.x)
             if 'Fur' in n: v.co.z = max(v.co.z, .006)
     rig_bones(arm)
@@ -213,12 +214,12 @@ def caveman():
     def skin(g):
         t = 2.55 + (form(g) - .55) * 3.0; ax = np.abs(g.x); head = (g.Z > .50) & (ax < .2); face = head & (g.y < -.03); arm_ = ax > .26
         rosy = np.zeros(len(t), bool); rosy |= face & ((ax / .024) ** 2 + ((g.Z - .596) / .017) ** 2 < 1); rosy |= head & (ax > .118) & (g.Z > .56)
-        hx = ax - WX; back = g.N[:, 2] > .25; palm = (g.N[:, 2] < -.25) & (hx > .02)
+        hx = (ax - WX) / HS; hy = .012 + (g.y - .012) / HS; back = g.N[:, 2] > .25; palm = (g.N[:, 2] < -.25) & (hx > .02)
         t = np.where(arm_, 3, t); c = pick(SKIN, np.where(palm, 3, t))
-        knuckle = back & (np.abs(hx - .255) < .0036) & (np.abs(np.abs(g.y - .012) - .058) < .024) | back & (np.abs(hx - .186) < .0036) & (np.abs(np.abs(g.y - .012) - .052) < .016);
+        knuckle = back & (np.abs(hx - .255) < .0036) & (np.abs(np.abs(hy - .012) - .058) < .024) | back & (np.abs(hx - .186) < .0036) & (np.abs(np.abs(hy - .012) - .052) < .016);
         c[rosy] = pick(ramp('8a4048', 'b3594e', 'd57a5f', 'e08a6a'), t[rosy] - .3)
         c[knuckle] = SKIN[2]
-        nail = (g.N[:, 2] > .3) & (hx > .298) & (hx < .321) & (np.abs(np.abs(g.y - .012) - .063) < .016); c[nail] = hexc('f0c79c'); thumb = (np.hypot(hx - .150, g.y + .160) < .019) & (g.N[:, 2] > .3); c[thumb] = hexc('f0c79c')
+        nail = (g.N[:, 2] > .3) & (hx > .298) & (hx < .321) & (np.abs(np.abs(hy - .012) - .063) < .016); c[nail] = hexc('f0c79c'); thumb = (np.hypot(hx - .150, hy + .160) < .019) & (g.N[:, 2] > .3); c[thumb] = hexc('f0c79c')
         crown = head & (g.Z > .705 - .10 * np.clip(g.y + .06, 0, .2) / .1) | head & (g.y > .02) & (ax < .115) & (g.Z > .52); c[crown] = SKIN[1]
         chin = head & (g.Z < .562 + .022 * np.clip((ax - .05) / .05, 0, 1)) & (g.y < .02) & ~((ax < .044) & (np.abs(g.Z - .545) < .014)); c[chin] = SKIN[1]
         # eyes, brows and mouth keep their drawn shapes, in flat colour

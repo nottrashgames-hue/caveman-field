@@ -22,6 +22,7 @@ button[hidden]{display:none}button.main{background:var(--ochre)}button:hover:not
 .load #go,.load dl{visibility:hidden}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;margin:0;max-width:var(--col)}dt{color:#f0b765}dd{margin:0}
 #status{margin:0;min-height:1.45em;max-width:var(--col)}
+#ver{margin:0;opacity:.6;font-size:17px}
 #load{width:min(300px,70vw);height:12px;border-radius:6px;overflow:hidden;background:var(--hide);display:none}.load #load{display:block}#bar{height:100%;width:0;background:var(--ochre);transition:width .2s}
 #hot{position:fixed;left:50%;bottom:20px;translate:-50% 0;display:none;gap:6px;padding:8px;background:var(--hide);border-radius:14px}.pc #hot{display:flex}
 #hot div{width:58px;height:58px;background:var(--dark);border-radius:8px;position:relative}#hot div:first-child{cursor:pointer}
@@ -30,7 +31,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;margin:0;max-width:v
 @media(orientation:portrait){:root{--col:100%}#menu{justify-content:safe flex-end;background:linear-gradient(0deg,var(--dark) 0 74%,transparent 0)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
-<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","./src/world.js":"./src/world.js?v=6","./src/caveman.js":"./src/caveman.js?v=6","./src/move.js":"./src/move.js?v=6","./src/items.js":"./src/items.js?v=6","./src/audio.js":"./src/audio.js?v=6","./src/trees.js":"./src/trees.js?v=6","./src/wood.js":"./src/wood.js?v=6"}}</script>
 </head>
 <body class="load">
 <div id="view"></div>
@@ -41,12 +42,13 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;margin:0;max-width:v
   <p id="status" role="status">Growing the grass…</p>
   <dl>
     <dt>In VR</dt><dd>Plant your hands and push off the ground to run. Slam both down to jump. The right stick turns.</dd>
-    <dt>Rock</dt><dd>Reach to the rock on your belt bar and hold grip. Let go to throw. Grip its empty slot to call it back. Hit trees with it, swinging or throwing, to chop them down.</dd>
+    <dt>Rock</dt><dd>Reach to the rock on your belt bar and hold grip. Let go to throw. Grip its empty slot to call it back. Hit trees with it, swinging or throwing, to chop them down, then go near the logs to collect them.</dd>
     <dt>Keyboard</dt><dd>WASD, Shift and Space to run and jump. 1 takes the rock, click throws it.</dd>
   </dl>
+  <p id="ver">Version 6</p>
 </main>
-<div id="hot" aria-label="Toolbar"><div><img src="assets/rock_icon.png" alt="Rock"></div><div></div><div></div><div></div><div></div><div></div></div>
+<div id="hot" aria-label="Toolbar"><div><img src="assets/rock_icon.png?v=6" alt="Rock"></div><div></div><div></div><div></div><div></div><div></div></div>
 <div id="toast" role="status"></div>
-<script type="module" src="src/main.js"></script>
+<script type="module" src="src/main.js?v=6"></script>
 </body>
 </html>

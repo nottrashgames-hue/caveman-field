@@ -19,14 +19,13 @@ h1{margin:0;font-size:clamp(56px,8.4vw,124px);line-height:.86;font-weight:900}
 #go{display:flex;flex-wrap:wrap;gap:12px}
 button{font:inherit;font-size:25px;min-height:54px;padding:8px 26px;border:0;border-radius:10px;color:var(--bone);background:var(--hide);cursor:pointer}
 button[hidden]{display:none}button.main{background:var(--ochre)}button:hover:not(:disabled){filter:brightness(1.14)}button:focus-visible{outline:4px solid var(--bone);outline-offset:6px}button:disabled{opacity:.5;cursor:default}
-#arms{display:flex;flex-wrap:wrap;align-items:center;gap:8px}#arms span{color:#f0b765;margin-right:8px}#arms button{font-size:21px;min-height:46px;padding:4px 18px}#arms button[aria-pressed=true]{background:var(--bone);color:var(--dark)}
-.load #go,.load #arms,.load dl{visibility:hidden}
+.load #go,.load dl{visibility:hidden}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;margin:0;max-width:var(--col)}dt{color:#f0b765}dd{margin:0}
 #status{margin:0;min-height:1.45em;max-width:var(--col)}
 #load{width:min(300px,70vw);height:12px;border-radius:6px;overflow:hidden;background:var(--hide);display:none}.load #load{display:block}#bar{height:100%;width:0;background:var(--ochre);transition:width .2s}
 #hot{position:fixed;left:50%;bottom:20px;translate:-50% 0;display:none;gap:6px;padding:8px;background:var(--hide);border-radius:14px}.pc #hot{display:flex}
 #hot div{width:58px;height:58px;background:var(--dark);border-radius:8px;position:relative}#hot div:first-child{cursor:pointer}
-#hot .sel{background:#d9a05a}#hot img{width:100%;height:100%;object-fit:contain}#hot .out img{opacity:.28}#hot span{position:absolute;left:6px;top:0;font-size:15px;color:#e6d3a4;z-index:1}
+#hot .sel{background:#d9a05a}#hot img{width:100%;height:100%;object-fit:contain}#hot .out img{opacity:.28}
 #toast{position:fixed;left:50%;bottom:112px;translate:-50% 0;padding:6px 14px;border-radius:8px;background:var(--dark);opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}.pc #toast.on{opacity:1}
 @media(orientation:portrait){:root{--col:100%}#menu{justify-content:safe flex-end;background:linear-gradient(0deg,var(--dark) 0 74%,transparent 0)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -39,15 +38,14 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;margin:0;max-width:v
   <h1>Caveman<br>Field</h1>
   <div id="load"><div id="bar"></div></div>
   <div id="go"><button id="vr" class="main" disabled>Enter VR</button><button id="here">Play on this screen</button></div>
-  <div id="arms" role="group" aria-label="Arm length in VR"><span>Arm length in VR</span><button data-arms="short">Short</button><button data-arms="normal">Normal</button><button data-arms="long">Long</button></div>
   <p id="status" role="status">Growing the grass…</p>
   <dl>
     <dt>In VR</dt><dd>Plant your hands and push off the ground to run. Slam both down to jump. The right stick turns.</dd>
-    <dt>Rock</dt><dd>Reach to slot 1 on your belt bar and hold grip. Let go to throw. Grip slot 1 again to call it back.</dd>
+    <dt>Rock</dt><dd>Reach to the rock on your belt bar and hold grip. Let go to throw. Grip its empty slot to call it back.</dd>
     <dt>Keyboard</dt><dd>WASD, Shift and Space to run and jump. 1 takes the rock, click throws it.</dd>
   </dl>
 </main>
-<div id="hot" aria-label="Toolbar"><div><span>1</span><img src="assets/rock_icon.png" alt="Rock"></div><div><span>2</span></div><div><span>3</span></div><div><span>4</span></div><div><span>5</span></div><div><span>6</span></div></div>
+<div id="hot" aria-label="Toolbar"><div><img src="assets/rock_icon.png" alt="Rock"></div><div></div><div></div><div></div><div></div><div></div></div>
 <div id="toast" role="status"></div>
 <script type="module" src="src/main.js"></script>
 </body>

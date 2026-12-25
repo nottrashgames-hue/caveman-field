@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { groundAt, resolve, EDGE } from './world.js';
+import { EYE } from './caveman.js';
 
 const V = () => new THREE.Vector3(), d = V(), t = V(), w = V(), p = V();
-export const EYE = .62, HAND_R = .03;               // low enough that a relaxed arm finds the ground; palm thickness
+export const HAND_R = .03;                          // palm thickness
 const G = 9.8, JUMP = 1.12, MAX = 6.8;
 
 /** Gorilla-style movement: hands are solid, so pushing the ground pushes you. Nothing else moves you. */
@@ -39,7 +40,7 @@ export class Mover {
   #body(getHead) {
     const rig = this.rig.position; getHead(t); const g = groundAt(t.x, t.z), low = g + EYE - t.y; this.grounded = low > -.03;
     if (low > 0) { rig.y += low; if (this.vel.y < 0) this.vel.y = 0; t.y += low; }
-    for (const [dy, r] of [[-.02, .17], [-.34, .20]]) { p.set(t.x, t.y + dy, t.z); const c = resolve(p, r, true); if (c) { const ox = p.x - t.x, oy = p.y - t.y - dy, oz = p.z - t.z; rig.x += ox; rig.y += Math.max(0, oy); rig.z += oz; t.x += ox; t.z += oz; t.y += Math.max(0, oy); const into = this.vel.dot(c.normal); if (into < 0) this.vel.addScaledVector(c.normal, -into); if (c.normal.y > .6) this.grounded = true; } }
+    for (const [dy, r] of [[-.02, .17], [-.42, .24]]) { p.set(t.x, t.y + dy, t.z); const c = resolve(p, r, true); if (c) { const ox = p.x - t.x, oy = p.y - t.y - dy, oz = p.z - t.z; rig.x += ox; rig.y += Math.max(0, oy); rig.z += oz; t.x += ox; t.z += oz; t.y += Math.max(0, oy); const into = this.vel.dot(c.normal); if (into < 0) this.vel.addScaledVector(c.normal, -into); if (c.normal.y > .6) this.grounded = true; } }
     const r = Math.hypot(t.x, t.z); if (r > EDGE) { const k = (r - EDGE) / r; rig.x -= t.x * k; rig.z -= t.z * k; const out = (this.vel.x * t.x + this.vel.z * t.z) / r; if (out > 0) { this.vel.x -= t.x / r * out; this.vel.z -= t.z / r * out; } }
   }
 }

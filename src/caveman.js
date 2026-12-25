@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { crisp } from './world.js';
 
-export const K = .90;                                // model to human arm length
+export const K = 1.15, EYE = .6215 * K;              // his scale, and how high his eyes sit when his base is on the ground
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 const X = V(1, 0, 0), Y = V(0, 1, 0), FLIP = Q().setFromAxisAngle(Y, Math.PI);
 const m4 = new THREE.Matrix4(), a = V(), b = V(), c = V(), d = V(), e = V(), q = Q(), q2 = Q(), x = V(), y = V(), z = V();
@@ -36,12 +36,13 @@ export class Caveman {
   shoulder(S, out) { return this.bone['UpperArm' + S].getWorldPosition(out); }
   reach(S) { const r = this.arm[S]; return r.l1 + r.l2 + r.sp.length() * .9; }
 
-  /** eye/quat: camera pose (looks down -Z). hands.L/R: {pos, quat} of the grip point, curl: [index, grip, thumb] 0..1 */
-  update(dt, eye, camQ, hands, lean = 0, bodyYaw) {
+  /** eye/quat: camera pose (looks down -Z). seat: height his flat base rests at; the neck takes up whatever the head does. hands.L/R: {pos, quat} of the grip point, curl: [index, grip, thumb] 0..1 */
+  update(dt, eye, camQ, hands, seat, lean = 0, bodyYaw) {
     const hq = q.copy(camQ).multiply(FLIP), headQ = hq.clone(); a.set(0, 0, 1).applyQuaternion(headQ); b.set(0, 1, 0).applyQuaternion(headQ); if (Math.abs(a.y) > .75) a.addScaledVector(b, a.y > 0 ? -1 : 1);
     const want = bodyYaw ?? Math.atan2(a.x, a.z); let dy = want - this.yaw; dy -= Math.round(dy / 6.28319) * 6.28319; this.yaw += dy * (Math.abs(dy) > 1.2 ? 1 : 1 - Math.exp(-dt * 11));
-    this.root.quaternion.setFromAxisAngle(Y, this.yaw); c.copy(this.eye).applyQuaternion(headQ); d.copy(this.headRest).applyQuaternion(this.root.quaternion); this.root.position.copy(eye).sub(c).sub(d);
+    this.root.quaternion.setFromAxisAngle(Y, this.yaw); c.copy(this.eye).applyQuaternion(headQ); d.copy(this.headRest).applyQuaternion(this.root.quaternion); this.root.position.copy(eye).sub(c).sub(d); const nod = this.root.position.y - seat; this.root.position.y = seat; this.bone.Head.position.copy(this.rest.Head.p);
     this.bone.Body.quaternion.copy(this.rest.Body.q).multiply(q.setFromAxisAngle(X, lean)); this.root.updateMatrixWorld(true);
+    this.bone.Head.getWorldPosition(a); a.y += nod; this.bone.Head.position.copy(this.bone.Head.parent.worldToLocal(a)); this.bone.Head.updateWorldMatrix(false, false);
     this.#setWorldQ(this.bone.Head, q.copy(headQ).multiply(this.headQ));
     for (const S of ['L', 'R']) this.#armIK(S, hands[S], S === 'L' ? 1 : -1, dt);
     this.root.updateMatrixWorld(true);
@@ -49,7 +50,7 @@ export class Caveman {
   #armIK(S, h, s, dt) {
     const r = this.arm[S], U = this.bone['UpperArm' + S], F = this.bone['ForeArm' + S], H = this.bone['Hand' + S];
     const hq = h.quat.clone().multiply(q.copy(r.sq).invert()), wrist = r.sp.clone().applyQuaternion(hq).negate().add(h.pos), sh = U.getWorldPosition(V());
-    const dir = wrist.clone().sub(sh); let L = dir.length(); dir.multiplyScalar(1 / L); const max = (r.l1 + r.l2) * .995, k = Math.min(1.55, Math.max(1, L / max)), l1 = r.l1 * k, l2 = r.l2 * k; L = Math.min(L, (l1 + l2) * .999);
+    const dir = wrist.clone().sub(sh); let L = dir.length(); dir.multiplyScalar(1 / L); const max = (r.l1 + r.l2) * .995, k = Math.min(1.15, Math.max(1, L / max)), l1 = r.l1 * k, l2 = r.l2 * k; L = Math.min(L, (l1 + l2) * .999);
     F.position.copy(this.rest['ForeArm' + S].p).multiplyScalar(k); H.position.copy(this.rest['Hand' + S].p).multiplyScalar(k);
     const pole = V(s * .62, -.55, -.56).applyQuaternion(this.root.quaternion); pole.addScaledVector(dir, -pole.dot(dir)).normalize();
     const co = Math.min(1, Math.max(-1, (l1 * l1 + L * L - l2 * l2) / (2 * l1 * L))), si = Math.sqrt(1 - co * co), elbow = sh.clone().addScaledVector(dir, l1 * co).addScaledVector(pole, l1 * si), n = V().crossVectors(dir, pole).multiplyScalar(s).normalize();

@@ -3,12 +3,12 @@ import { resolve, hit, groundAt } from './world.js';
 import { K } from './caveman.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V(), b = V(), q = new THREE.Quaternion();
-export const SLOTS = 6, BIG = 1.3;                     // the rock is drawn a little over size to fill his hand
+export const SLOTS = 6, BIG = 1.1;                     // the rock is drawn a little over size to fill his hand
 
 /** The rock. In a slot, in a hand, or loose in the world. */
 export class Rock {
-  constructor(mesh, scene) { this.mesh = mesh; this.scene = scene; mesh.castShadow = true; mesh.receiveShadow = true; this.state = 'slot'; this.hand = ''; this.vel = V(); this.spin = V(); this.r = .08; this.still = 0; this.trail = V(); this.cool = 0; }
-  hold(S, man) { this.state = 'hand'; this.hand = S; man.bone['HandSocket' + S].add(this.mesh); this.mesh.position.copy(man.arm[S].out).multiplyScalar(.075); this.mesh.quaternion.identity(); this.mesh.scale.setScalar(BIG); this.mesh.visible = true; this.trail.set(0, -99, 0); }
+  constructor(mesh, scene) { this.mesh = mesh; this.scene = scene; mesh.castShadow = true; mesh.receiveShadow = true; this.state = 'slot'; this.hand = ''; this.vel = V(); this.spin = V(); this.r = .085; this.still = 0; this.trail = V(); this.cool = 0; }
+  hold(S, man) { this.state = 'hand'; this.hand = S; man.bone['HandSocket' + S].add(this.mesh); this.mesh.position.copy(man.arm[S].out).multiplyScalar(.066); this.mesh.quaternion.identity(); this.mesh.scale.setScalar(BIG); this.mesh.visible = true; this.trail.set(0, -99, 0); }
   toss(v, spin) { this.mesh.getWorldPosition(a); this.mesh.getWorldQuaternion(q); this.scene.add(this.mesh); this.mesh.position.copy(a); this.mesh.quaternion.copy(q); this.mesh.scale.setScalar(K * BIG); this.vel.copy(v); this.spin.copy(spin); this.state = 'loose'; this.hand = ''; this.still = 0; }
   stow() { this.state = 'slot'; this.hand = ''; this.mesh.removeFromParent(); }
   world(out) { return this.mesh.getWorldPosition(out); }
@@ -31,7 +31,7 @@ export class Rock {
   }
 }
 
-/** Carved belt bar that rides in front of your waist. Slot 1 holds the rock; the rest are ready for more. */
+/** Carved belt bar that rides in front of your waist. The first slot holds the rock; the rest are ready for more. */
 export class Toolbar {
   constructor(gltf, rockMesh) {
     this.root = new THREE.Group(); const m = gltf.scene.getObjectByProperty('isMesh', true); m.material = new THREE.MeshLambertMaterial({ map: m.material.map, emissive: 0x2a2018, emissiveMap: null }); m.castShadow = false; this.root.add(gltf.scene); this.dip = 0; this.glow = []; this.icon = [];
@@ -43,7 +43,7 @@ export class Toolbar {
   near(p, empty) { let best = -1, bd = .085; for (let i = 0; i < SLOTS; i++) { const d = this.root.localToWorld(this.slot(i, b)).distanceTo(p) * (empty && i === 0 ? .62 : 1); if (d < bd) { bd = d; best = i; } } return best; }
   update(dt, eye, yaw, speed, rock, time) {
     this.dip += ((speed > 2.6 ? .17 : 0) - this.dip) * (1 - Math.exp(-dt * 7));
-    this.root.position.set(eye.x - Math.sin(yaw) * -.37, eye.y - .37 - this.dip, eye.z + Math.cos(yaw) * .37); this.root.rotation.set(0, 0, 0); this.root.quaternion.setFromAxisAngle(a.set(0, 1, 0), yaw + Math.PI).multiply(q.setFromAxisAngle(b.set(1, 0, 0), -.92)); this.root.updateMatrixWorld(true);
+    this.root.position.set(eye.x + Math.sin(yaw) * .40, eye.y - .40 - this.dip, eye.z + Math.cos(yaw) * .40); this.root.rotation.set(0, 0, 0); this.root.quaternion.setFromAxisAngle(a.set(0, 1, 0), yaw + Math.PI).multiply(q.setFromAxisAngle(b.set(1, 0, 0), -.92)); this.root.updateMatrixWorld(true);
     const icon = this.icon[0], out = rock.state !== 'slot'; icon.material.opacity = out ? .28 : 1; icon.material.depthWrite = !out; icon.rotation.y = .6 + (this.hover.includes(0) ? time * 1.6 : 0);
     this.glow.forEach((g, i) => { const want = i === 0 && rock.state === 'hand' ? .75 : this.hover.includes(i) ? .55 : 0; g.material.opacity += (want - g.material.opacity) * (1 - Math.exp(-dt * 16)); });
   }

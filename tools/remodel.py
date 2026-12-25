@@ -92,14 +92,13 @@ form = lambda g: .5 + .32 * g.N[:, 2] + .42 * (g.ao - .72)                # soft
 wob = lambda *a: sum(np.sin(v * f + p) for v, f, p in a) / len(a)        # slow wobble, never noise
 hsh = lambda v: np.modf(np.abs(np.sin(v * 127.1 + 11.7) * 43758.5453))[0]
 lum = lambda c: c @ (.3, .59, .11)
-redd = lambda c: (c[:, 0] > 110) & (c[:, 0] > 2.0 * c[:, 1]) & (c[:, 0] > 2.0 * c[:, 2])
 
 def wood(g, axis, cross, R=WOOD, base=2, w=.035, L=.45):                 # flat board tone, a few long grain strokes, light edges
     a, c = g.P[:, axis], g.P[:, cross]; row = np.floor(c / w); k = hsh(row + g.comp * .37); seg = np.floor(a / L + k * 7); on = (hsh(row * 3.1 + seg * 5.7) > .55) & (np.modf(np.abs(c / w))[0] < .34)
     t = base + (form(g) - .55) * 1.6 + (hsh(g.comp * .77) - .5) * .8; t = np.round(t) - on; t = np.where(g.edge > 0, np.round(t) + 1, t); return pick(R, t)
 
 # ------------------------------------------------------------ the caveman
-ARM, X0, CUT = 1.5, .20, .600                                           # arm stretch, where it starts, where the old hand is cut off
+ARM, X0, CUT = 1.25, .20, .600                                           # arm stretch, where it starts, where the old hand is cut off
 stretch = lambda x: x if abs(x) < X0 else math.copysign(X0 + (abs(x) - X0) * ARM, x)
 WX = stretch(CUT)
 
@@ -134,6 +133,9 @@ def build_body(o, skin):
     side = {1: 'L', -1: 'R'}; me = o.data; bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
     for s in (1, -1): bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(s * CUT, 0, 0), plane_no=(s, 0, 0), clear_outer=True, dist=1e-5)
     dl = bm.verts.layers.deform.verify(); gi = {g.name: g.index for g in o.vertex_groups}
+    for v in bm.verts:                                                   # a flat base to sit on, at z = 0
+        if v.co.z < -.022: v.co.z = 0
+        elif v.co.z < 0: v.co.x *= 1.5; v.co.y = .004 + (v.co.y - .004) * 1.5; v.co.z = 0
     for v in bm.verts:
         x = v.co.x; v.co.x = stretch(x)
         if abs(x) > X0 + .02: k = min(1, (abs(x) - X0 - .02) / .12); f = 1 + .10 * k; v.co.y = .012 + (v.co.y - .012) * f; v.co.z = .362 + (v.co.z - .362) * f
@@ -205,6 +207,7 @@ def caveman():
         for v in o.data.vertices:
             if c: v.co.x = stretch(c) + (v.co.x - c) * 1.15 - math.copysign(.035, c); v.co.y = .012 + (v.co.y - .012) * 1.12; v.co.z = .362 + (v.co.z - .362) * 1.12
             else: v.co.x = stretch(v.co.x)
+            if 'Fur' in n: v.co.z = max(v.co.z, .006)
     rig_bones(arm)
     A = Atlas(512, 256); A.add(body, sk, old)
     def skin(g):
@@ -290,7 +293,7 @@ def small(n):
             cup = np.zeros(len(L), bool)
             for i in range(6): d = np.hypot(g.x - (i - 2.5) * .086, g.Z); cup |= (d < .0285) & (g.N[:, 1] < -.6)
             c[cup] = WOOD[0]; c[rope] = pick(ROPE, 1 + (np.modf((g.Z + g.x * .6 + 1) / .013)[0] > .35) + (form(g) > .75))[rope]; c[bone] = pick(BONE, 1.6 + form(g))[bone]
-            tally = cup & (L > 135); c[tally] = BONE[2]; c[cup & redd(S)] = RED[2]; return c
+            return c
         A.paint(o.name, bar)
     A.image(nd, o.name + '_Tex'); nd.interpolation = 'Closest'; save(n, [o])
 

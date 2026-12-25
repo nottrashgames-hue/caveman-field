@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { buildWorld, groundAt, groundNormal, resolve, crisp, U, EDGE } from './world.js';
-import { Caveman, GRIP, basis, K } from './caveman.js';
-import { Mover, EYE } from './move.js';
+import { Caveman, GRIP, basis, EYE } from './caveman.js';
+import { Mover } from './move.js';
 import { Rock, Toolbar, Chips } from './items.js';
 import * as snd from './audio.js';
 
@@ -27,7 +27,7 @@ try {
 function sign(gw) {
   const g = gw.scene.getObjectByName('Sign'); if (!g) return; const x = 1.55, z = -3.1, s = new THREE.Group(), m = new THREE.Mesh(g.geometry, new THREE.MeshLambertMaterial({ map: g.material.map })); m.castShadow = m.receiveShadow = true; s.add(m); s.position.set(x, groundAt(x, z) - .04, z); s.rotation.y = Math.atan2(-x, -z);
   const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const k = c.getContext('2d'); k.fillStyle = '#fff3d6'; k.textAlign = 'center'; k.font = '900 118px "Londrina Solid", sans-serif';
-  ['Push off the ground', 'with your hands to run', 'Grip slot 1 for the rock', 'Let go to throw it'].forEach((t, i) => k.fillText(t, 512, 106 + i * 122)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  ['Push off the ground', 'with your hands to run', 'Grab the rock to hold it', 'Let go to throw it'].forEach((t, i) => k.fillText(t, 512, 106 + i * 122)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const p = new THREE.Mesh(new THREE.PlaneGeometry(1.16, .58), new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: .2 })); p.position.set(0, .80, .047); s.add(p); scene.add(s);
 }
 
@@ -41,19 +41,20 @@ function grassAround(p) { U.uC.value.copy(p); U.uT.value = time; const P = U.uPu
 
 // ---------------------------------------------------------------- VR
 const hl = V(), hq = Q(), src = { L: null, R: null }, gl = [V(), V()], gq = [Q(), Q()], fwd = V(), tv = V(), held = { L: false, R: false }, trail = { L: [], R: [] }; let turned = false, seen = false, slow = 0, tick = 0, bodyYaw = 0;
+// where his flat base goes: under the eyes, sunk just enough on a slope that no edge hangs in the air
+function seat(top) { const s = top - EYE, g = groundAt(eye.x, eye.z); if (s - g > .05) return s; let lo = g; for (const [x, z] of [[.13, 0], [-.13, 0], [0, .13], [0, -.13]]) lo = Math.min(lo, groundAt(eye.x + x, eye.z + z)); return s - (g - lo); }
 const buzz = (S, k, ms) => src[S]?.gamepad?.hapticActuators?.[0]?.pulse?.(k, ms)?.catch?.(() => {});
 const toWorld = (l, out) => out.copy(l).applyQuaternion(rig.quaternion).add(rig.position);
 const headW = out => toWorld(hl, out);
-// your hands, carried out from the shoulder by a man with longer arms than yours
-const ARMS = { short: 1.08, normal: 1.25, long: 1.5 }; let arms = 'normal'; try { arms = localStorage.getItem('arms') in ARMS ? localStorage.getItem('arms') : arms; } catch {}
-function setArms(k) { arms = k; try { localStorage.setItem('arms', k); } catch {} document.querySelectorAll('#arms button').forEach(b => b.setAttribute('aria-pressed', b.dataset.arms === k)); }
-function handW(i, out) { const S = i ? 'R' : 'L'; if (!src[S]) return null; toWorld(gl[i], out); headW(tv); const s = i ? -1 : 1, sy = Math.sin(man.yaw), cy = Math.cos(man.yaw), ox = s * .20 * cy - .10 * sy, oz = -s * .20 * sy - .10 * cy; tv.x += ox; tv.y -= .30; tv.z += oz; out.sub(tv).multiplyScalar(ARMS[arms]); const L = out.length(); if (L > .98) out.multiplyScalar(.98 / L); return out.add(tv); }
+// your hands, scaled up from the shoulder to match a man bigger than you
+const REACH = 1.4, ARM = .84, DROP = .05;          // DROP: his bigger hands hang a little below yours
+function handW(i, out) { const S = i ? 'R' : 'L'; if (!src[S]) return null; toWorld(gl[i], out); headW(tv); const s = i ? -1 : 1, sy = Math.sin(man.yaw), cy = Math.cos(man.yaw), ox = s * .20 * cy - .10 * sy, oz = -s * .20 * sy - .10 * cy; tv.x += ox; tv.y -= .30; tv.z += oz; out.sub(tv).multiplyScalar(REACH); out.y -= DROP; const L = out.length(); if (L > ARM) out.multiplyScalar(ARM / L); return out.add(tv); }
 
 function vrFrame(dt, frame) {
   const ref = renderer.xr.getReferenceSpace(), vp = frame.getViewerPose(ref); if (!vp) return; hl.copy(vp.transform.position); hq.copy(vp.transform.orientation); src.L = src.R = null; let turn = 0;
   for (const s of renderer.xr.getSession().inputSources) { const S = s.handedness === 'left' ? 'L' : s.handedness === 'right' ? 'R' : null; if (!S || !s.gripSpace) continue; const p = frame.getPose(s.gripSpace, ref); if (!p) continue; const i = S === 'L' ? 0 : 1; src[S] = s; gl[i].copy(p.transform.position); gq[i].copy(p.transform.orientation);
     const ax = s.gamepad?.axes; if (ax && ax.length > 3 && S === 'R') turn = ax[2]; }
-  if (!seen) { seen = true; headW(tv); rig.position.x -= tv.x - eye.x; rig.position.z -= tv.z - eye.z; mover.hands.forEach(h => h.ready = false); }
+  if (!seen) { seen = true; headW(tv); rig.position.x -= tv.x - eye.x; rig.position.z -= tv.z - eye.z; rig.position.y += groundAt(eye.x, eye.z) + EYE - tv.y; mover.hands.forEach(h => h.ready = false); }
   if (Math.abs(turn) > .7 && !turned) { turned = true; headW(tv); const a = -Math.sign(turn) * Math.PI / 6; rig.position.sub(tv).applyAxisAngle(UP, a).add(tv); rig.rotation.y += a; rig.updateMatrix(); mover.hands.forEach(h => h.ready = false); mover.vel.applyAxisAngle(UP, a); bodyYaw += a; } else if (Math.abs(turn) < .4) turned = false;
   mover.step(dt, headW, handW); headW(eye); camQ.copy(rig.quaternion).multiply(hq);
   for (const s of mover.slaps) { const S = s.i ? 'R' : 'L'; snd.slap(s.pos, s.kind, s.v); buzz(S, Math.min(.8, .2 + s.v * .08), 28); if (s.v > 2.2) chips.burst(s.pos, UP, s.kind, Math.min(3, s.v * .5)); }
@@ -65,7 +66,7 @@ function vrFrame(dt, frame) {
     const near = bar.near(tv, !has), was = bar.hover[i]; bar.hover[i] = near; if (near >= 0 && near !== was) buzz(S, .18, 12);
     const now = gv > (held[S] ? .35 : .55); if (now && !held[S]) take(S, near, tv); if (!now && held[S]) drop(S, near); held[S] = now;
   });
-  man.update(dt, eye, camQ, hands); bar.root.visible = true; bar.update(dt, eye, man.yaw, mover.speed, rock, time);
+  man.update(dt, eye, camQ, hands, seat(eye.y)); bar.root.visible = true; bar.update(dt, eye, man.yaw, mover.speed, rock, time);
 }
 function take(S, slot, at) {
   if (slot === 0 && rock.state !== 'hand') { rock.hold(S, man); snd.grab(at); buzz(S, .6, 40); }                 // from its slot, or called back to it
@@ -84,13 +85,13 @@ async function enterVR() {
 }
 
 // ---------------------------------------------------------------- on a screen, from behind
-const keys = {}, pc = { pos: V(0, 0, 0), vel: V(), yaw: Math.PI, look: Math.PI, pitch: .17, ground: true, run: 0, lean: 0, throwT: -1, plant: [null, null], swing: [0, 0], from: [V(), V()], cur: [V(), V()], zoom: 2.5 };
+const keys = {}, pc = { pos: V(0, 0, 0), vel: V(), yaw: Math.PI, look: Math.PI, pitch: .17, ground: true, run: 0, lean: 0, throwT: -1, plant: [null, null], swing: [0, 0], from: [V(), V()], cur: [V(), V()], zoom: 2.9 };
 pc.pos.y = groundAt(0, 0) + EYE;
 const FOOT = [V(.27, 0, .30), V(-.27, 0, .30)];
 function pcFrame(dt) {
   const play = mode === 'pc', f = play ? (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) : 0, r = play ? (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) : 0, go = f || r, sp = go ? (keys.ShiftLeft || keys.ShiftRight ? 7.2 : 4.6) : 0;
   const sy = Math.sin(pc.look), cy = Math.cos(pc.look), l = Math.hypot(f, r) || 1, wx = (sy * f - cy * r) / l * sp, wz = (cy * f + sy * r) / l * sp, k = 1 - Math.exp(-dt * (pc.ground ? 9 : 2)); pc.vel.x += (wx - pc.vel.x) * k; pc.vel.z += (wz - pc.vel.z) * k; pc.vel.y -= 12 * dt; pc.pos.addScaledVector(pc.vel, dt);
-  tv.copy(pc.pos); tv.y -= .36; const c = resolve(tv, .22, true); if (c) { pc.pos.x = tv.x; pc.pos.z = tv.z; if (c.normal.y > .5) { pc.pos.y = tv.y + .36; pc.vel.y = Math.max(0, pc.vel.y); pc.ground = true; } }
+  tv.copy(pc.pos); tv.y -= .46; const c = resolve(tv, .24, true); if (c) { pc.pos.x = tv.x; pc.pos.z = tv.z; if (c.normal.y > .5) { pc.pos.y = tv.y + .46; pc.vel.y = Math.max(0, pc.vel.y); pc.ground = true; } }
   const g = groundAt(pc.pos.x, pc.pos.z) + EYE; if (pc.pos.y <= g) { pc.pos.y = g; pc.vel.y = Math.max(0, pc.vel.y); pc.ground = true; } else if (pc.pos.y > g + .06 && !c) pc.ground = false; const R = Math.hypot(pc.pos.x, pc.pos.z); if (R > EDGE) { pc.pos.x *= EDGE / R; pc.pos.z *= EDGE / R; }
   if (play && keys.Space && pc.ground) { pc.vel.y = 4.9; pc.ground = false; }
   const v = Math.hypot(pc.vel.x, pc.vel.z); if (v > .4) { let d = Math.atan2(pc.vel.x, pc.vel.z) - pc.yaw; d -= Math.round(d / 6.28319) * 6.28319; pc.yaw += d * (1 - Math.exp(-dt * 10)); }
@@ -108,10 +109,10 @@ function pcFrame(dt) {
   ['L', 'R'].forEach((S, i) => { const h = hands[S], air = pc.swing[i], s = i ? 1 : -1; h.pos.copy(pc.cur[i]); groundNormal(h.pos.x, h.pos.z, tv); const F = V(0, 0, 1).applyAxisAngle(UP, pc.yaw), T = V(s, 0, .18).applyAxisAngle(UP, pc.yaw); if (air) F.y -= Math.sin(air * Math.PI) * .7; basis(h.quat, T, F); h.curl = air ? [.35, .4, .3] : [.06, .06, .05]; });
   if (rock.state === 'hand') { const h = hands.R, idle = v < .5 && pc.ground; h.curl = [.62, .62, .55]; if (idle || pc.throwT >= 0) { const t = pc.throwT; let p = V(-.30, -.36, .34), up = V(.5, .85, .1), out = V(.25, .1, 1); if (t >= 0) { const w = t < .17 ? t / .17 : 1, u = t < .17 ? 0 : Math.min(1, (t - .17) / .11); p = V(-.30, -.36, .34).lerp(V(-.36, .10, -.22), w * w * (3 - 2 * w)).lerp(V(-.12, -.02, .62), u); out = V(.1, .9, .4).lerp(V(0, -.2, 1), u); } h.pos.copy(p.applyAxisAngle(UP, pc.yaw)).add(eye); basis(h.quat, up.applyAxisAngle(UP, pc.yaw), out.applyAxisAngle(UP, pc.yaw)); pc.cur[1].copy(h.pos); pc.plant[1] = null; pc.swing[1] = 0; } }
   if (pc.throwT >= 0) { pc.throwT += dt; if (pc.throwT > .25 && rock.state === 'hand') { const d = V(Math.sin(pc.look) * Math.cos(pc.pitch), -Math.sin(pc.pitch) + .20, Math.cos(pc.look) * Math.cos(pc.pitch)).normalize().multiplyScalar(13.5).addScaledVector(pc.vel, .7); man.root.updateMatrixWorld(true); rock.toss(d, V(d.z, 0, -d.x)); snd.whoosh(eye, 12); hotbar(); } if (pc.throwT > .42) pc.throwT = -1; }
-  man.update(dt, eye, camQ, hands, pc.lean, pc.yaw);
+  man.update(dt, eye, camQ, hands, seat(pc.pos.y), pc.lean, pc.yaw);
   // camera
   if (play) { const cp = Math.cos(pc.pitch), t = V(pc.pos.x, pc.pos.y - .12, pc.pos.z).add(V(-.42, 0, 0).applyAxisAngle(UP, pc.look)), w = V(-Math.sin(pc.look) * cp, Math.sin(pc.pitch), -Math.cos(pc.look) * cp).multiplyScalar(pc.zoom + v * .06).add(t); w.y = Math.max(w.y, groundAt(w.x, w.z) + .30); camera.position.lerp(w, 1 - Math.exp(-dt * 14)); camera.lookAt(t.x, t.y + .08, t.z); }
-  else { const a = pc.yaw + .42 + Math.sin(time * .10) * .22, wide = innerWidth > innerHeight, d = wide ? 1.75 : 2.5; camera.position.set(pc.pos.x + Math.sin(a) * d, pc.pos.y + .04, pc.pos.z + Math.cos(a) * d); const s = V(1, 0, 0).applyAxisAngle(UP, a); tv.copy(pc.pos).addScaledVector(s, wide ? -.52 : 0); camera.lookAt(tv.x, pc.pos.y - (wide ? .12 : .42), tv.z); }
+  else { const a = pc.yaw + .42 + Math.sin(time * .10) * .22, wide = innerWidth > innerHeight, d = wide ? 2.1 : 3; camera.position.set(pc.pos.x + Math.sin(a) * d, pc.pos.y + .04, pc.pos.z + Math.cos(a) * d); const s = V(1, 0, 0).applyAxisAngle(UP, a); tv.copy(pc.pos).addScaledVector(s, wide ? -.52 : 0); camera.lookAt(tv.x, pc.pos.y - (wide ? .12 : .42), tv.z); }
 }
 function useRock() { if (rock.state === 'hand') { rock.stow(); snd.grab(eye); } else { rock.hold('R', man); snd.grab(eye); } hotbar(); }
 function playHere() { snd.wake(); mode = 'pc'; document.body.className = 'pc'; pc.look = pc.yaw; try { renderer.domElement.requestPointerLock()?.catch?.(() => {}); } catch {} hotbar(); say('WASD to run, 1 for the rock, click to throw'); }
@@ -120,7 +121,6 @@ let drag = false; const cv = renderer.domElement;
 cv.addEventListener('pointerdown', () => { if (mode !== 'pc') return; if (!document.pointerLockElement) { try { cv.requestPointerLock()?.catch?.(() => {}); } catch {} } if (rock.state === 'hand' && pc.throwT < 0) pc.throwT = 0; else if (rock.state !== 'hand') { say('Press 1 to take the rock'); } drag = true; }); addEventListener('pointerup', () => drag = false);
 addEventListener('pointermove', e => { if (mode === 'pc' && (document.pointerLockElement || drag)) { pc.look -= e.movementX * .0026; pc.pitch = THREE.MathUtils.clamp(pc.pitch + e.movementY * .0022, -.45, 1.1); } }); addEventListener('wheel', e => { if (mode === 'pc') pc.zoom = THREE.MathUtils.clamp(pc.zoom + e.deltaY * .002, 1.4, 5); }, { passive: true });
 document.querySelector('#hot div').addEventListener('click', useRock);
-document.querySelectorAll('#arms button').forEach(b => b.onclick = () => setArms(b.dataset.arms)); setArms(arms);
 
 // ---------------------------------------------------------------- loop
 const size = () => { if (renderer.xr.isPresenting) return; camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth > innerHeight ? 58 : 72; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); }; addEventListener('resize', size); size();

@@ -7,27 +7,28 @@
 <meta name="description" content="A small WebXR game: run through a grass field as a caveman, with a rock on your belt.">
 <link rel="icon" href="assets/rock_icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Londrina+Solid:wght@400;900&display=swap">
 <style>
-:root{--bone:#f3e6c6;--hide:#5b3820;--dark:#22170f;--ochre:#b8432a}
+:root{--bone:#fff3d6;--hide:#6a3f35;--dark:#2b1a26;--ochre:#cf4a35;--col:calc(min(50vw,660px) - 2*clamp(20px,4vw,64px))}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:#cdcdb6;color:var(--bone);font:18px/1.45 "Pixelify Sans",ui-monospace,monospace;-webkit-font-smoothing:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#d3e9ea;color:var(--bone);font:21px/1.35 "Londrina Solid",system-ui,sans-serif}
 #view,#view canvas{position:fixed;inset:0;display:block}
-#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;gap:22px;padding:clamp(20px,6vw,96px);background:linear-gradient(90deg,rgba(28,20,12,.80),rgba(28,20,12,.42) 44%,transparent 68%);opacity:0;pointer-events:none;transition:opacity .25s}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:safe center;overflow-y:auto;gap:22px;padding:clamp(20px,4vw,64px);background:linear-gradient(90deg,var(--dark) 0 min(50vw,660px),transparent 0);opacity:0;pointer-events:none;transition:opacity .25s}
 .menu #menu,.load #menu{opacity:1;pointer-events:auto}
-h1{margin:0;font-size:clamp(48px,8.5vw,112px);line-height:.88;font-weight:700;letter-spacing:-.01em;text-shadow:0 5px 0 var(--dark)}
+h1{margin:0;font-size:clamp(56px,8.4vw,124px);line-height:.86;font-weight:900}
 #go{display:flex;flex-wrap:wrap;gap:12px}
-button{font:inherit;font-size:21px;min-height:54px;padding:10px 24px;border:0;color:var(--bone);background:var(--hide);box-shadow:inset 0 -5px 0 rgba(0,0,0,.32),0 0 0 4px var(--dark);cursor:pointer}
-button[hidden]{display:none}button.main{background:var(--ochre)}button:hover:not(:disabled){filter:brightness(1.14)}button:active:not(:disabled){transform:translateY(2px)}button:focus-visible{outline:4px solid var(--bone);outline-offset:6px}button:disabled{opacity:.5;cursor:default}
-.load #go,.load dl{visibility:hidden}
-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;margin:0;max-width:33rem}dt{color:#e6b36a}dd{margin:0}
-#status{margin:0;min-height:1.45em;max-width:33rem}
-#load{width:min(300px,70vw);height:12px;background:var(--dark);display:none}.load #load{display:block}#bar{height:100%;width:0;background:var(--ochre);transition:width .2s}
-#hot{position:fixed;left:50%;bottom:20px;translate:-50% 0;display:none;gap:6px;padding:8px;background:var(--hide);box-shadow:inset 0 -5px 0 rgba(0,0,0,.3),0 0 0 4px var(--dark)}.pc #hot{display:flex}
-#hot div{width:58px;height:58px;background:rgba(20,13,8,.72);position:relative;box-shadow:inset 0 0 0 3px rgba(243,230,198,.14)}#hot div:first-child{cursor:pointer}
-#hot .sel{background:#3b7296;box-shadow:inset 0 0 0 3px #a8d6ee}#hot img{width:100%;height:100%;image-rendering:pixelated}#hot .out img{opacity:.28}#hot span{position:absolute;left:6px;top:0;font-size:15px;color:#e6d3a4;z-index:1}
-#toast{position:fixed;left:50%;bottom:112px;translate:-50% 0;padding:6px 14px;background:rgba(28,20,12,.8);opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}.pc #toast.on{opacity:1}
-@media(orientation:portrait){#menu{justify-content:flex-end;background:linear-gradient(0deg,rgba(28,20,12,.88) 40%,transparent 76%)}}
+button{font:inherit;font-size:25px;min-height:54px;padding:8px 26px;border:0;border-radius:10px;color:var(--bone);background:var(--hide);cursor:pointer}
+button[hidden]{display:none}button.main{background:var(--ochre)}button:hover:not(:disabled){filter:brightness(1.14)}button:focus-visible{outline:4px solid var(--bone);outline-offset:6px}button:disabled{opacity:.5;cursor:default}
+#arms{display:flex;flex-wrap:wrap;align-items:center;gap:8px}#arms span{color:#f0b765;margin-right:8px}#arms button{font-size:21px;min-height:46px;padding:4px 18px}#arms button[aria-pressed=true]{background:var(--bone);color:var(--dark)}
+.load #go,.load #arms,.load dl{visibility:hidden}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;margin:0;max-width:var(--col)}dt{color:#f0b765}dd{margin:0}
+#status{margin:0;min-height:1.45em;max-width:var(--col)}
+#load{width:min(300px,70vw);height:12px;border-radius:6px;overflow:hidden;background:var(--hide);display:none}.load #load{display:block}#bar{height:100%;width:0;background:var(--ochre);transition:width .2s}
+#hot{position:fixed;left:50%;bottom:20px;translate:-50% 0;display:none;gap:6px;padding:8px;background:var(--hide);border-radius:14px}.pc #hot{display:flex}
+#hot div{width:58px;height:58px;background:var(--dark);border-radius:8px;position:relative}#hot div:first-child{cursor:pointer}
+#hot .sel{background:#d9a05a}#hot img{width:100%;height:100%;object-fit:contain}#hot .out img{opacity:.28}#hot span{position:absolute;left:6px;top:0;font-size:15px;color:#e6d3a4;z-index:1}
+#toast{position:fixed;left:50%;bottom:112px;translate:-50% 0;padding:6px 14px;border-radius:8px;background:var(--dark);opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}.pc #toast.on{opacity:1}
+@media(orientation:portrait){:root{--col:100%}#menu{justify-content:safe flex-end;background:linear-gradient(0deg,var(--dark) 0 74%,transparent 0)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
@@ -38,9 +39,10 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;margin:0;max-width:3
   <h1>Caveman<br>Field</h1>
   <div id="load"><div id="bar"></div></div>
   <div id="go"><button id="vr" class="main" disabled>Enter VR</button><button id="here">Play on this screen</button></div>
+  <div id="arms" role="group" aria-label="Arm length in VR"><span>Arm length in VR</span><button data-arms="short">Short</button><button data-arms="normal">Normal</button><button data-arms="long">Long</button></div>
   <p id="status" role="status">Growing the grass…</p>
   <dl>
-    <dt>In VR</dt><dd>Slap the ground and push back to run. The left stick runs too, and the right stick turns.</dd>
+    <dt>In VR</dt><dd>Plant your hands and push off the ground to run. Slam both down to jump. The right stick turns.</dd>
     <dt>Rock</dt><dd>Reach to slot 1 on your belt bar and hold grip. Let go to throw. Grip slot 1 again to call it back.</dd>
     <dt>Keyboard</dt><dd>WASD, Shift and Space to run and jump. 1 takes the rock, click throws it.</dd>
   </dl>

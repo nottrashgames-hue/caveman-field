@@ -6,12 +6,16 @@ Open the page in a VR headset's browser and press **Enter VR**, or play on a com
 
 | | VR | Keyboard |
 | --- | --- | --- |
-| Run | Push the ground with your hands, or left stick | WASD, Shift to sprint |
+| Run | Push off the ground with your hands | WASD, Shift to sprint |
 | Turn | Right stick | Mouse |
 | Jump | Push down hard with both hands | Space |
 | Take the rock | Grip slot 1 on the toolbar | 1 |
 | Throw | Let go mid-swing | Click |
 | Call it back | Grip slot 1 again | E |
+
+Can't quite reach the ground? Pick **Long** under *Arm length in VR* on the start page.
+
+The models and textures are rebuilt by `tools/remodel.py` (Blender's `bpy` and numpy) from the assets in the first commit.
 
 Plain JavaScript with no build step: serve the folder with any static web server.
 Add `?emulate` to the address to try the VR mode without a headset.

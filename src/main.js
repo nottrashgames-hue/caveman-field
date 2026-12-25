@@ -11,23 +11,23 @@ if (new URLSearchParams(location.search).has('emulate')) { const { XRDevice, met
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.BasicShadowMap; renderer.xr.enabled = true; renderer.xr.setFoveation(1); $('view').append(renderer.domElement);
-const scene = new THREE.Scene(), HAZE = 0xcdcdb6; scene.background = new THREE.Color(HAZE); scene.fog = new THREE.Fog(HAZE, 38, 235);
+const scene = new THREE.Scene(), HAZE = 0xd3e9ea; scene.background = new THREE.Color(HAZE); scene.fog = new THREE.Fog(HAZE, 38, 235);
 const rig = new THREE.Group(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .04, 460); rig.add(camera); scene.add(rig);
-const sun = new THREE.DirectionalLight(0xffe2b4, 2.9), SUN = V(-.52, .62, .42).normalize(); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 50 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02; scene.add(sun, sun.target, new THREE.HemisphereLight(0xc9dcf0, 0x6d6a45, 1.75));
+const sun = new THREE.DirectionalLight(0xffedcb, 2.7), SUN = V(-.52, .62, .42).normalize(); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 50 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02; scene.add(sun, sun.target, new THREE.HemisphereLight(0xd4e8ff, 0x7d9a6a, 1.65));
 
 const load = (() => { const g = new GLTFLoader(), t = new THREE.TextureLoader(); let done = 0; const tick = p => p.then(r => { $('bar').style.width = ++done / 6 * 100 + '%'; return r; }); return { m: n => tick(g.loadAsync(`assets/${n}.glb`)), t: n => tick(t.loadAsync(`assets/${n}.png`)) }; })();
 let man, mover, rock, bar, chips, world, ready = false;
 try {
   const [gw, gm, gt, gr, tg, td] = await Promise.all([load.m('world'), load.m('caveman'), load.m('toolbar'), load.m('rock'), load.t('ground_grass'), load.t('ground_dirt')]);
-  await Promise.race([document.fonts.load('700 76px "Pixelify Sans"').catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
+  await Promise.race([document.fonts.load('900 100px "Londrina Solid"').catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
   world = buildWorld(scene, gw, { grass: tg, dirt: td }, renderer); man = new Caveman(gm); scene.add(man.root);
   const rm = gr.scene.getObjectByProperty('isMesh', true); rm.material = new THREE.MeshLambertMaterial({ map: crisp(rm.material.map) }); rm.position.set(0, 0, 0); rock = new Rock(rm, scene); bar = new Toolbar(gt, rm); bar.root.visible = false; scene.add(bar.root); chips = new Chips(scene); mover = new Mover(rig); sign(gw); ready = true;
 } catch (e) { console.error(e); $('status').textContent = 'The field failed to load. Check your connection and reload.'; }
 
 function sign(gw) {
   const g = gw.scene.getObjectByName('Sign'); if (!g) return; const x = 1.55, z = -3.1, s = new THREE.Group(), m = new THREE.Mesh(g.geometry, new THREE.MeshLambertMaterial({ map: g.material.map })); m.castShadow = m.receiveShadow = true; s.add(m); s.position.set(x, groundAt(x, z) - .04, z); s.rotation.y = Math.atan2(-x, -z);
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const k = c.getContext('2d'); k.fillStyle = '#f0dfb8'; k.textAlign = 'center'; k.font = '700 104px "Pixelify Sans", monospace';
-  ['Push ground to run', 'or use left stick', 'Grab rock from bar', 'Let go to throw'].forEach((t, i) => k.fillText(t, 512, 106 + i * 122)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const k = c.getContext('2d'); k.fillStyle = '#fff3d6'; k.textAlign = 'center'; k.font = '900 118px "Londrina Solid", sans-serif';
+  ['Push off the ground', 'with your hands to run', 'Grip slot 1 for the rock', 'Let go to throw it'].forEach((t, i) => k.fillText(t, 512, 106 + i * 122)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const p = new THREE.Mesh(new THREE.PlaneGeometry(1.16, .58), new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: .2 })); p.position.set(0, .80, .047); s.add(p); scene.add(s);
 }
 
@@ -40,26 +40,28 @@ function shade(p) { const s = 16 / 1024, x = Math.round(p.x / s) * s, z = Math.r
 function grassAround(p) { U.uC.value.copy(p); U.uT.value = time; const P = U.uPush.value, g = groundAt(p.x, p.z); P[0].set(man.root.position.x, 0, man.root.position.z, .52); ['L', 'R'].forEach((S, i) => { const h = hands[S].pos; P[i + 1].set(h.x, 0, h.z, h.y - groundAt(h.x, h.z) < .45 ? .30 : 0); }); if (rock.state === 'loose') { const r = rock.mesh.position; P[3].set(r.x, 0, r.z, r.y - groundAt(r.x, r.z) < .4 ? .26 : 0); } else P[3].w = 0; }
 
 // ---------------------------------------------------------------- VR
-const hl = V(), hq = Q(), src = { L: null, R: null }, gl = [V(), V()], gq = [Q(), Q()], stick = V(), fwd = V(), tv = V(), held = { L: false, R: false }, trail = { L: [], R: [] }; let turned = false, seen = false, slow = 0, tick = 0, bodyYaw = 0;
+const hl = V(), hq = Q(), src = { L: null, R: null }, gl = [V(), V()], gq = [Q(), Q()], fwd = V(), tv = V(), held = { L: false, R: false }, trail = { L: [], R: [] }; let turned = false, seen = false, slow = 0, tick = 0, bodyYaw = 0;
 const buzz = (S, k, ms) => src[S]?.gamepad?.hapticActuators?.[0]?.pulse?.(k, ms)?.catch?.(() => {});
 const toWorld = (l, out) => out.copy(l).applyQuaternion(rig.quaternion).add(rig.position);
 const headW = out => toWorld(hl, out);
-function handW(i, out) { const S = i ? 'R' : 'L'; if (!src[S]) return null; toWorld(gl[i], out); headW(tv); const s = i ? -1 : 1, sy = Math.sin(man.yaw), cy = Math.cos(man.yaw), ox = s * .20 * cy - .10 * sy, oz = -s * .20 * sy - .10 * cy; tv.x += ox; tv.y -= .30; tv.z += oz; out.sub(tv); const L = out.length(); if (L > .76) out.multiplyScalar(.76 / L); return out.add(tv); }
+// your hands, carried out from the shoulder by a man with longer arms than yours
+const ARMS = { short: 1.08, normal: 1.25, long: 1.5 }; let arms = 'normal'; try { arms = localStorage.getItem('arms') in ARMS ? localStorage.getItem('arms') : arms; } catch {}
+function setArms(k) { arms = k; try { localStorage.setItem('arms', k); } catch {} document.querySelectorAll('#arms button').forEach(b => b.setAttribute('aria-pressed', b.dataset.arms === k)); }
+function handW(i, out) { const S = i ? 'R' : 'L'; if (!src[S]) return null; toWorld(gl[i], out); headW(tv); const s = i ? -1 : 1, sy = Math.sin(man.yaw), cy = Math.cos(man.yaw), ox = s * .20 * cy - .10 * sy, oz = -s * .20 * sy - .10 * cy; tv.x += ox; tv.y -= .30; tv.z += oz; out.sub(tv).multiplyScalar(ARMS[arms]); const L = out.length(); if (L > .98) out.multiplyScalar(.98 / L); return out.add(tv); }
 
 function vrFrame(dt, frame) {
-  const ref = renderer.xr.getReferenceSpace(), vp = frame.getViewerPose(ref); if (!vp) return; hl.copy(vp.transform.position); hq.copy(vp.transform.orientation); src.L = src.R = null; stick.set(0, 0, 0); let turn = 0;
+  const ref = renderer.xr.getReferenceSpace(), vp = frame.getViewerPose(ref); if (!vp) return; hl.copy(vp.transform.position); hq.copy(vp.transform.orientation); src.L = src.R = null; let turn = 0;
   for (const s of renderer.xr.getSession().inputSources) { const S = s.handedness === 'left' ? 'L' : s.handedness === 'right' ? 'R' : null; if (!S || !s.gripSpace) continue; const p = frame.getPose(s.gripSpace, ref); if (!p) continue; const i = S === 'L' ? 0 : 1; src[S] = s; gl[i].copy(p.transform.position); gq[i].copy(p.transform.orientation);
-    const ax = s.gamepad?.axes; if (ax && ax.length > 3) { if (S === 'L') stick.set(ax[2], 0, ax[3]); else turn = ax[2]; } }
+    const ax = s.gamepad?.axes; if (ax && ax.length > 3 && S === 'R') turn = ax[2]; }
   if (!seen) { seen = true; headW(tv); rig.position.x -= tv.x - eye.x; rig.position.z -= tv.z - eye.z; mover.hands.forEach(h => h.ready = false); }
   if (Math.abs(turn) > .7 && !turned) { turned = true; headW(tv); const a = -Math.sign(turn) * Math.PI / 6; rig.position.sub(tv).applyAxisAngle(UP, a).add(tv); rig.rotation.y += a; rig.updateMatrix(); mover.hands.forEach(h => h.ready = false); mover.vel.applyAxisAngle(UP, a); bodyYaw += a; } else if (Math.abs(turn) < .4) turned = false;
-  if (stick.length() < .16) stick.set(0, 0, 0); else { camQ.copy(rig.quaternion).multiply(hq); fwd.set(0, 0, -1).applyQuaternion(camQ); if (Math.abs(fwd.y) > .85) fwd.set(0, fwd.y > 0 ? -1 : 1, 0).applyQuaternion(camQ); const a = Math.atan2(-fwd.x, -fwd.z); stick.applyAxisAngle(UP, a); }
-  mover.step(dt, headW, handW, stick); headW(eye); camQ.copy(rig.quaternion).multiply(hq);
+  mover.step(dt, headW, handW); headW(eye); camQ.copy(rig.quaternion).multiply(hq);
   for (const s of mover.slaps) { const S = s.i ? 'R' : 'L'; snd.slap(s.pos, s.kind, s.v); buzz(S, Math.min(.8, .2 + s.v * .08), 28); if (s.v > 2.2) chips.burst(s.pos, UP, s.kind, Math.min(3, s.v * .5)); }
   ['L', 'R'].forEach((S, i) => {
     const h = hands[S], s = src[S]; if (!s) { h.pos.copy(eye).add(tv.set((i ? -.24 : .24), -.62, .1).applyAxisAngle(UP, man.yaw)); basis(h.quat, tv.set(0, 0, 1).applyAxisAngle(UP, man.yaw), fwd.set(0, -1, 0)); return; }
     h.pos.copy(mover.hands[i].pos); h.quat.copy(rig.quaternion).multiply(gq[i]).multiply(GRIP); const b = s.gamepad?.buttons || [], gv = Math.max(b[1]?.value || 0, s.hand ? b[0]?.value || 0 : 0), tr = b[0]?.value || 0, th = b.slice?.(3).some(x => x?.touched) || gv > .5;
     const has = rock.state === 'hand' && rock.hand === S; h.curl = has ? [.62, .62, .55] : [mover.hands[i].on ? .05 : Math.max(tr, gv * .5, .12), mover.hands[i].on ? .05 : Math.max(gv, .12), mover.hands[i].on ? 0 : th ? .8 : .1];
-    toWorld(gl[i], tv); const T = trail[S]; T.push([tv.clone(), time]); while (T.length > 6) T.shift();
+    tv.copy(h.pos); const T = trail[S]; T.push([tv.clone(), time]); while (T.length > 6) T.shift();
     const near = bar.near(tv, !has), was = bar.hover[i]; bar.hover[i] = near; if (near >= 0 && near !== was) buzz(S, .18, 12);
     const now = gv > (held[S] ? .35 : .55); if (now && !held[S]) take(S, near, tv); if (!now && held[S]) drop(S, near); held[S] = now;
   });
@@ -88,7 +90,7 @@ const FOOT = [V(.27, 0, .30), V(-.27, 0, .30)];
 function pcFrame(dt) {
   const play = mode === 'pc', f = play ? (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) : 0, r = play ? (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) : 0, go = f || r, sp = go ? (keys.ShiftLeft || keys.ShiftRight ? 7.2 : 4.6) : 0;
   const sy = Math.sin(pc.look), cy = Math.cos(pc.look), l = Math.hypot(f, r) || 1, wx = (sy * f - cy * r) / l * sp, wz = (cy * f + sy * r) / l * sp, k = 1 - Math.exp(-dt * (pc.ground ? 9 : 2)); pc.vel.x += (wx - pc.vel.x) * k; pc.vel.z += (wz - pc.vel.z) * k; pc.vel.y -= 12 * dt; pc.pos.addScaledVector(pc.vel, dt);
-  tv.copy(pc.pos); tv.y -= .40; const c = resolve(tv, .24, true); if (c) { pc.pos.x = tv.x; pc.pos.z = tv.z; if (c.normal.y > .5) { pc.pos.y = tv.y + .40; pc.vel.y = Math.max(0, pc.vel.y); pc.ground = true; } }
+  tv.copy(pc.pos); tv.y -= .36; const c = resolve(tv, .22, true); if (c) { pc.pos.x = tv.x; pc.pos.z = tv.z; if (c.normal.y > .5) { pc.pos.y = tv.y + .36; pc.vel.y = Math.max(0, pc.vel.y); pc.ground = true; } }
   const g = groundAt(pc.pos.x, pc.pos.z) + EYE; if (pc.pos.y <= g) { pc.pos.y = g; pc.vel.y = Math.max(0, pc.vel.y); pc.ground = true; } else if (pc.pos.y > g + .06 && !c) pc.ground = false; const R = Math.hypot(pc.pos.x, pc.pos.z); if (R > EDGE) { pc.pos.x *= EDGE / R; pc.pos.z *= EDGE / R; }
   if (play && keys.Space && pc.ground) { pc.vel.y = 4.9; pc.ground = false; }
   const v = Math.hypot(pc.vel.x, pc.vel.z); if (v > .4) { let d = Math.atan2(pc.vel.x, pc.vel.z) - pc.yaw; d -= Math.round(d / 6.28319) * 6.28319; pc.yaw += d * (1 - Math.exp(-dt * 10)); }
@@ -118,6 +120,7 @@ let drag = false; const cv = renderer.domElement;
 cv.addEventListener('pointerdown', () => { if (mode !== 'pc') return; if (!document.pointerLockElement) { try { cv.requestPointerLock()?.catch?.(() => {}); } catch {} } if (rock.state === 'hand' && pc.throwT < 0) pc.throwT = 0; else if (rock.state !== 'hand') { say('Press 1 to take the rock'); } drag = true; }); addEventListener('pointerup', () => drag = false);
 addEventListener('pointermove', e => { if (mode === 'pc' && (document.pointerLockElement || drag)) { pc.look -= e.movementX * .0026; pc.pitch = THREE.MathUtils.clamp(pc.pitch + e.movementY * .0022, -.45, 1.1); } }); addEventListener('wheel', e => { if (mode === 'pc') pc.zoom = THREE.MathUtils.clamp(pc.zoom + e.deltaY * .002, 1.4, 5); }, { passive: true });
 document.querySelector('#hot div').addEventListener('click', useRock);
+document.querySelectorAll('#arms button').forEach(b => b.onclick = () => setArms(b.dataset.arms)); setArms(arms);
 
 // ---------------------------------------------------------------- loop
 const size = () => { if (renderer.xr.isPresenting) return; camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth > innerHeight ? 58 : 72; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); }; addEventListener('resize', size); size();

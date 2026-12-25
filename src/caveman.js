@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { crisp } from './world.js';
 
-export const K = 1.15;                               // model to human arm length
+export const K = .90;                                // model to human arm length
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 const X = V(1, 0, 0), Y = V(0, 1, 0), FLIP = Q().setFromAxisAngle(Y, Math.PI);
 const m4 = new THREE.Matrix4(), a = V(), b = V(), c = V(), d = V(), e = V(), q = Q(), q2 = Q(), x = V(), y = V(), z = V();
@@ -22,8 +22,8 @@ export class Caveman {
     this.root.updateMatrixWorld(true);
     const wp = n => this.bone[n].getWorldPosition(V()), wq = n => this.bone[n].getWorldQuaternion(Q());
     this.headRest = wp('Head'); this.headQ = wq('Head'); this.eye = V(0, .6215, .1305).multiplyScalar(K).sub(this.headRest); this.arm = {};
-    for (const S of ['L', 'R']) this.arm[S] = { l1: wp('UpperArm' + S).distanceTo(wp('ForeArm' + S)), l2: wp('ForeArm' + S).distanceTo(wp('Hand' + S)), sq: this.bone['HandSocket' + S].quaternion.clone(), sp: this.bone['HandSocket' + S].position.clone().multiplyScalar(K), curl: [0, 0, 0] };
-    this.neck = new THREE.Mesh(new THREE.CircleGeometry(.088, 10), new THREE.MeshLambertMaterial({ color: 0x3a2018 })); this.neck.rotation.x = -Math.PI / 2; this.neck.position.set(0, .478, -.02); this.neck.visible = false; this.model.add(this.neck);
+    for (const S of ['L', 'R']) this.arm[S] = { l1: wp('UpperArm' + S).distanceTo(wp('ForeArm' + S)), l2: wp('ForeArm' + S).distanceTo(wp('Hand' + S)), sq: this.bone['HandSocket' + S].quaternion.clone(), sp: this.bone['HandSocket' + S].position.clone().multiplyScalar(K), curl: [0, 0, 0], out: V(0, -1, 0).applyQuaternion(wq('HandSocket' + S).invert()) };       // out: away from the palm
+    this.neck = new THREE.Mesh(new THREE.CircleGeometry(.088, 10), new THREE.MeshLambertMaterial({ color: 0x6b3f2d })); this.neck.rotation.x = -Math.PI / 2; this.neck.position.set(0, .478, -.02); this.neck.visible = false; this.model.add(this.neck);
     this.yaw = 0; this.first = false;
   }
   #splitHead(body) {
@@ -49,7 +49,7 @@ export class Caveman {
   #armIK(S, h, s, dt) {
     const r = this.arm[S], U = this.bone['UpperArm' + S], F = this.bone['ForeArm' + S], H = this.bone['Hand' + S];
     const hq = h.quat.clone().multiply(q.copy(r.sq).invert()), wrist = r.sp.clone().applyQuaternion(hq).negate().add(h.pos), sh = U.getWorldPosition(V());
-    const dir = wrist.clone().sub(sh); let L = dir.length(); dir.multiplyScalar(1 / L); const max = (r.l1 + r.l2) * .995, k = Math.min(1.3, Math.max(1, L / max)), l1 = r.l1 * k, l2 = r.l2 * k; L = Math.min(L, (l1 + l2) * .999);
+    const dir = wrist.clone().sub(sh); let L = dir.length(); dir.multiplyScalar(1 / L); const max = (r.l1 + r.l2) * .995, k = Math.min(1.55, Math.max(1, L / max)), l1 = r.l1 * k, l2 = r.l2 * k; L = Math.min(L, (l1 + l2) * .999);
     F.position.copy(this.rest['ForeArm' + S].p).multiplyScalar(k); H.position.copy(this.rest['Hand' + S].p).multiplyScalar(k);
     const pole = V(s * .62, -.55, -.56).applyQuaternion(this.root.quaternion); pole.addScaledVector(dir, -pole.dot(dir)).normalize();
     const co = Math.min(1, Math.max(-1, (l1 * l1 + L * L - l2 * l2) / (2 * l1 * L))), si = Math.sqrt(1 - co * co), elbow = sh.clone().addScaledVector(dir, l1 * co).addScaledVector(pole, l1 * si), n = V().crossVectors(dir, pole).multiplyScalar(s).normalize();

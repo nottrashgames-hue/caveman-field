@@ -3,13 +3,13 @@ import { resolve, hit, groundAt } from './world.js';
 import { K } from './caveman.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V(), b = V(), q = new THREE.Quaternion();
-export const SLOTS = 6;
+export const SLOTS = 6, BIG = 1.3;                     // the rock is drawn a little over size to fill his hand
 
 /** The rock. In a slot, in a hand, or loose in the world. */
 export class Rock {
-  constructor(mesh, scene) { this.mesh = mesh; this.scene = scene; mesh.castShadow = true; mesh.receiveShadow = true; this.state = 'slot'; this.hand = ''; this.vel = V(); this.spin = V(); this.r = .068; this.still = 0; this.trail = V(); this.cool = 0; }
-  hold(S, man) { this.state = 'hand'; this.hand = S; man.bone['HandSocket' + S].add(this.mesh); this.mesh.position.set(0, 0, 0); this.mesh.quaternion.identity(); this.mesh.scale.setScalar(1); this.mesh.visible = true; this.trail.set(0, -99, 0); }
-  toss(v, spin) { this.mesh.getWorldPosition(a); this.mesh.getWorldQuaternion(q); this.scene.add(this.mesh); this.mesh.position.copy(a); this.mesh.quaternion.copy(q); this.mesh.scale.setScalar(K); this.vel.copy(v); this.spin.copy(spin); this.state = 'loose'; this.hand = ''; this.still = 0; }
+  constructor(mesh, scene) { this.mesh = mesh; this.scene = scene; mesh.castShadow = true; mesh.receiveShadow = true; this.state = 'slot'; this.hand = ''; this.vel = V(); this.spin = V(); this.r = .08; this.still = 0; this.trail = V(); this.cool = 0; }
+  hold(S, man) { this.state = 'hand'; this.hand = S; man.bone['HandSocket' + S].add(this.mesh); this.mesh.position.copy(man.arm[S].out).multiplyScalar(.075); this.mesh.quaternion.identity(); this.mesh.scale.setScalar(BIG); this.mesh.visible = true; this.trail.set(0, -99, 0); }
+  toss(v, spin) { this.mesh.getWorldPosition(a); this.mesh.getWorldQuaternion(q); this.scene.add(this.mesh); this.mesh.position.copy(a); this.mesh.quaternion.copy(q); this.mesh.scale.setScalar(K * BIG); this.vel.copy(v); this.spin.copy(spin); this.state = 'loose'; this.hand = ''; this.still = 0; }
   stow() { this.state = 'slot'; this.hand = ''; this.mesh.removeFromParent(); }
   world(out) { return this.mesh.getWorldPosition(out); }
 
@@ -52,6 +52,6 @@ export class Toolbar {
 /** Small pixel chips: grass, bark, stone. */
 export class Chips {
   constructor(scene) { this.n = 140; this.m = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(.02), new THREE.MeshLambertMaterial({ flatShading: true }), this.n); this.m.frustumCulled = false; this.p = Array.from({ length: this.n }, () => ({ p: V(0, -99, 0), v: V(), t: 0, s: 1, a: 0 })); this.i = 0; this.o = new THREE.Object3D(); this.c = new THREE.Color(); for (let i = 0; i < this.n; i++) this.m.setColorAt(i, this.c); scene.add(this.m); }
-  burst(pos, normal, kind, power) { const pal = { ground: [0x6f8a38, 0x54432f, 0x8ea34a], wood: [0x7a5a40, 0x3a2a20, 0x365a3a], stone: [0xa09c94, 0x6a6a6c, 0xd8d2c0] }[kind], n = Math.min(26, 5 + power * 3 | 0); for (let k = 0; k < n; k++) { const i = this.i = (this.i + 1) % this.n, c = this.p[i]; c.p.copy(pos).addScaledVector(normal, .03); c.v.copy(normal).multiplyScalar(.6 + Math.random() * power * .45).add(a.set(Math.random() - .5, Math.random() * .7, Math.random() - .5).multiplyScalar(.8 + power * .4)); c.t = .5 + Math.random() * .5; c.s = .5 + Math.random() * 1.1; c.a = Math.random() * 6; this.m.setColorAt(i, this.c.setHex(pal[k % 3])); } this.m.instanceColor.needsUpdate = true; }
+  burst(pos, normal, kind, power) { const pal = { ground: [0x5f9a45, 0x996746, 0x7fb851], wood: [0x94603f, 0x6a3f35, 0x2f7a55], stone: [0x8b909c, 0x666c82, 0xd2d1c4] }[kind], n = Math.min(26, 5 + power * 3 | 0); for (let k = 0; k < n; k++) { const i = this.i = (this.i + 1) % this.n, c = this.p[i]; c.p.copy(pos).addScaledVector(normal, .03); c.v.copy(normal).multiplyScalar(.6 + Math.random() * power * .45).add(a.set(Math.random() - .5, Math.random() * .7, Math.random() - .5).multiplyScalar(.8 + power * .4)); c.t = .5 + Math.random() * .5; c.s = .5 + Math.random() * 1.1; c.a = Math.random() * 6; this.m.setColorAt(i, this.c.setHex(pal[k % 3])); } this.m.instanceColor.needsUpdate = true; }
   update(dt) { let live = false; for (let i = 0; i < this.n; i++) { const c = this.p[i]; if (c.t > 0) { live = true; c.t -= dt; c.v.y -= 9.8 * dt; c.p.addScaledVector(c.v, dt); const g = groundAt(c.p.x, c.p.z) + .01; if (c.p.y < g) { c.p.y = g; c.v.multiplyScalar(.3); c.v.y *= -.4; } c.a += dt * 9; } this.o.position.copy(c.p); this.o.rotation.set(c.a, c.a * .7, 0); this.o.scale.setScalar(c.t > 0 ? c.s * Math.min(1, c.t * 5) : 0); this.o.updateMatrix(); this.m.setMatrixAt(i, this.o.matrix); } this.m.visible = live; this.m.instanceMatrix.needsUpdate = true; }
 }

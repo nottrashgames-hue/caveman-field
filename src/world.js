@@ -105,7 +105,7 @@ function field(geo, mat, count, span, o) {
         float gust=sin(dot(base,vec2(.32,.21))-uT*1.5)+.5*sin(dot(base,vec2(-.7,1.1))+uT*2.7+aOff.z); p.xz+=vec2(.86,.5)*gust*up*up*${o.sway || '.34'};
         for(int i=0;i<4;i++){ vec2 q=base-uPush[i].xz; float l=length(q),k=(1.-smoothstep(uPush[i].w*.25,uPush[i].w,l))*step(.001,uPush[i].w); p.xz+=q/max(l,.03)*k*up*.95; p.y*=1.-.62*k; }
         if(sc<.03) p=vec3(0.,-9.,0.);
-        vTint=mix(vec3(.80,.86,.74),vec3(1.16,1.08,.88),aTint*.55+patchy*.45)*${o.tint ? '1.' : 'mix(.94,1.06,nz.b)'};
+        vTint=mix(vec3(.90,.97,.94),vec3(1.12,1.06,.86),floor((aTint*.4+patchy*.6)*4.)/3.);
         vec3 transformed=vec3(base.x+p.x,hAt(base)+p.y,base.y+p.z);`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTint;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb*=vTint;')
       .replace('#include <normal_fragment_begin>', 'float faceDirection=1.; vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;');
@@ -115,13 +115,12 @@ function field(geo, mat, count, span, o) {
 }
 
 function sky() {
-  const W = 512, HH = 256, d = new Uint8Array(W * HH * 4), R = rng(9), G = Array.from({ length: 64 * 64 }, R);
-  const n2 = (x, y, w) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, q = (a, b) => G[((b & 63) * 64) + (((a % w) + w) % w & 63)], u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - v) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * v; };
-  const top = [74, 122, 172], mid = [146, 182, 199], low = [222, 213, 184];
-  for (let y = 0; y < HH; y++) for (let x = 0; x < W; x++) {
-    const e = (y / HH - .5) * 2, t = Math.max(0, e), k = t < .22 ? t / .22 : 1, j = t < .22 ? 0 : Math.min(1, (t - .22) / .6), o = (y * W + x) * 4; let c = [0, 1, 2].map(i => (low[i] + (mid[i] - low[i]) * k) * (1 - j) + top[i] * j);
-    const cl = n2(x / 32, y / 9, 16) * .55 + n2(x / 16, y / 5 + 20, 32) * .28 + n2(x / 8, y / 3 + 40, 64) * .17, a = smooth(.52, .64, cl) * smooth(.04, .16, t) * (1 - smooth(.55, .85, t)); const lit = n2(x / 16, (y + 5) / 5 + 20, 32) < .5 ? 1 : .9;
-    c = c.map((v, i) => v + ([246, 238, 220][i] * lit - v) * Math.round(a * 4) / 4 * .85); const st = ((x * 7 + y * 13) % 4 - 1.5) * 1.1; for (let i = 0; i < 3; i++) d[o + i] = Math.min(255, Math.max(0, c[i] + st)); d[o + 3] = 255;
+  const W = 1024, HH = 512, d = new Uint8Array(W * HH * 4), R = rng(21), low = [211, 233, 234], top = [74, 158, 214], put = (x, y, c) => { const o = (y * W + ((x % W) + W) % W) * 4; d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255; };
+  for (let y = 0; y < HH; y++) { const e = Math.max(0, (y / HH - .5) * 2), k = Math.min(1, Math.floor(e * 15) / 8), c = [0, 1, 2].map(i => low[i] + (top[i] - low[i]) * k); for (let x = 0; x < W; x++) put(x, y, c); }
+  // a dozen heaped clouds, each a flat base with a few round heads: lit cap, body, shaded foot
+  for (let n = 0; n < 13; n++) {
+    const cx = (n + .5 + (R() - .5) * .5) / 13 * W, base = HH * (.565 + (n % 3) * .055 + R() * .03) | 0, big = 15 + R() * 17, heads = []; for (let i = -2; i <= 2; i++) heads.push([cx + i * big * .95 + (R() - .5) * big * .4, big * (1.1 - Math.abs(i) * .26) * (.8 + R() * .4)]);
+    for (let x = cx - big * 4 | 0; x < cx + big * 4; x++) { let h = 0; for (const [hx, r] of heads) { const q = r * r - (x - hx) ** 2; if (q > 0) h = Math.max(h, Math.sqrt(q) * 1.05 + r * .25); } h |= 0; for (let y = 0; y < h; y++) put(x, base + y, y < Math.min(h * .3, big * .32) ? [190, 214, 230] : y < h * .62 ? [232, 241, 243] : [255, 253, 244]); }
   }
   const t = new THREE.DataTexture(d, W, HH); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true;
   const m = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 20), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false })); m.renderOrder = 3; m.name = 'Sky'; m.frustumCulled = false; return m;
@@ -148,10 +147,10 @@ export function buildWorld(scene, W, tex, renderer) {
     s.uniforms.tG = { value: crisp(tex.grass, true) }; s.uniforms.tD = { value: crisp(tex.dirt, true) }; s.uniforms.uN = U.uN;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position.xz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vW; uniform sampler2D tG,tD; ${PATH_GLSL}\n${BAKED}`).replace('#include <map_fragment>', `
-      vec2 px=floor(vW*16.)/16.; vec4 nz=field4(px); float big=nz.r, dith=h21(px*3.1);
-      vec3 a=texture2D(tG,vW*.25).rgb, b=texture2D(tG,vec2(-vW.y,vW.x)*.25+.37).rgb; vec3 g=mix(a,b,step(.5,nz.g+(dith-.5)*.25));
-      g*=mix(vec3(.80,.86,.74),vec3(1.16,1.08,.88),big)*mix(.94,1.06,nz.b);
-      float m=nz.a; diffuseColor.rgb=mix(g,texture2D(tD,vW*.25).rgb,step(.5,m+(dith-.5)*.55));`);
+      vec2 px=(floor(vW*32.)+.5)/32.; vec4 nz=field4(px);
+      vec3 a=texture2D(tG,vW*.25).rgb, b=texture2D(tG,vec2(-vW.y,vW.x)*.25+.37).rgb; vec3 g=mix(a,b,step(.5,nz.g));
+      g*=mix(vec3(.93,.98,.96),vec3(1.10,1.05,.88),floor(nz.r*4.)/3.);
+      float m=nz.a; g*=1.-.16*step(.30,m); vec3 e=texture2D(tD,vW*.25).rgb; diffuseColor.rgb=mix(g,e*(1.-.12*step(m,.62)),step(.5,m));`);
   };
   const ground = new THREE.Mesh(tg, tm); ground.receiveShadow = true; ground.renderOrder = 2; ground.name = 'Ground'; scene.add(ground, sky());
   // scatter
@@ -172,10 +171,10 @@ export function buildWorld(scene, W, tex, renderer) {
   // far ridge
   const rg = [], seg = 72; for (let i = 0; i < seg; i++) for (const [r, h] of [[118, 6], [150, 20], [205, 34], [250, 0]]) { const a = i / seg * 6.2832, w = r + Math.sin(i * 2.4) * 7; rg.push(Math.cos(a) * w, h * (.72 + .5 * Math.abs(Math.sin(a * 3.5 + r)) + .28 * R()) - 2, Math.sin(a) * w); }
   const ri = []; for (let i = 0; i < seg; i++) for (let k = 0; k < 3; k++) { const a = i * 4 + k, b = ((i + 1) % seg) * 4 + k; ri.push(a, a + 1, b, a + 1, b + 1, b); }
-  const rgeo = new THREE.BufferGeometry(); rgeo.setAttribute('position', new THREE.Float32BufferAttribute(rg, 3)); rgeo.setIndex(ri); rgeo.computeVertexNormals(); scene.add(new THREE.Mesh(rgeo, new THREE.MeshLambertMaterial({ color: 0x5d7257, flatShading: true, side: THREE.DoubleSide })));
+  const rgeo = new THREE.BufferGeometry(); rgeo.setAttribute('position', new THREE.Float32BufferAttribute(rg, 3)); rgeo.setIndex(ri); rgeo.computeVertexNormals(); scene.add(new THREE.Mesh(rgeo, new THREE.MeshLambertMaterial({ color: 0x6fa391, flatShading: true, side: THREE.DoubleSide })));
   // living field
   const F = (g, c, span, o) => { const f = field(geo[g], mat, c, span, o); scene.add(f); out.fields.push(f); return f; };
-  F('GrassA', 1900, 19, { seed: 1, min: .8, max: 1.3 }); F('GrassB', 1700, 19, { seed: 2, min: .85, max: 1.45 }); F('GrassFar', 6400, 72, { seed: 3, min: .85, max: 1.55 });
+  F('GrassA', 1900, 19, { seed: 1, min: .6, max: .98 }); F('GrassB', 1700, 19, { seed: 2, min: .8, max: 1.3 }); F('GrassFar', 6400, 72, { seed: 3, min: .65, max: 1.15 });
   F('Daisy', 230, 32, { seed: 4, min: .8, max: 1.25, patch: [.52, .72], sway: '.5', tint: 1 }); F('Poppy', 170, 32, { seed: 5, min: .8, max: 1.3, patch: [.58, .76], sway: '.5', tint: 1 });
   return out;
 }

@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import { groundAt, resolve, EDGE } from './world.js';
 
 const V = () => new THREE.Vector3(), d = V(), t = V(), w = V(), p = V();
-export const EYE = .80, HAND_R = .035;              // eye height of a legless man; palm thickness
-const G = 9.8, JUMP = 1.12, MAX = 6.8, STICK = 5.2;
+export const EYE = .62, HAND_R = .03;               // low enough that a relaxed arm finds the ground; palm thickness
+const G = 9.8, JUMP = 1.12, MAX = 6.8;
 
-/** Gorilla-style movement: hands are solid, so pushing the ground pushes you. The stick is there for people who can't swing. */
+/** Gorilla-style movement: hands are solid, so pushing the ground pushes you. Nothing else moves you. */
 export class Mover {
   constructor(rig) { this.rig = rig; this.vel = V(); this.grounded = false; this.hands = [0, 1].map(() => ({ last: V(), pos: V(), on: false, was: false, kind: '', slap: 0, ready: false })); this.hist = Array.from({ length: 7 }, V); this.hi = 0; this.prev = V(); this.slaps = []; this.speed = 0; }
   teleport(x, z) { this.rig.position.set(x, this.rig.position.y, z); this.vel.set(0, 0, 0); this.hands.forEach(h => h.ready = false); }
@@ -14,12 +14,11 @@ export class Mover {
   #sweep(from, to, out) { d.copy(to).sub(from); const n = Math.min(14, Math.max(1, Math.ceil(d.length() / .035))); out.copy(from); d.multiplyScalar(1 / n); let c = null; for (let i = 0; i < n; i++) { out.add(d); const k = resolve(out, HAND_R); if (k) { c = k.kind; const into = d.dot(k.normal); if (into < 0) d.addScaledVector(k.normal, -into); } } return c; }
 
   /** getHead(out), getHand(i,out): tracked world positions under the rig's current transform. */
-  step(dt, getHead, getHand, stick) {
+  step(dt, getHead, getHand) {
     dt = Math.min(dt, .034); const rig = this.rig.position; this.prev.copy(rig); this.slaps.length = 0; const [L, R] = this.hands;
     // free flight
     this.vel.y -= G * dt;
-    if (stick.lengthSq() > .01) { const k = 1 - Math.exp(-dt * (this.grounded ? 9 : 1.6)); this.vel.x += (stick.x * STICK - this.vel.x) * k; this.vel.z += (stick.z * STICK - this.vel.z) * k; }
-    else if (this.grounded) { const k = Math.exp(-dt * 4.8); this.vel.x *= k; this.vel.z *= k; }
+    if (this.grounded) { const k = Math.exp(-dt * 4.8); this.vel.x *= k; this.vel.z *= k; }
     rig.addScaledVector(this.vel, dt); this.#body(getHead);
     // hands
     let n = 0; w.set(0, 0, 0);
@@ -40,7 +39,7 @@ export class Mover {
   #body(getHead) {
     const rig = this.rig.position; getHead(t); const g = groundAt(t.x, t.z), low = g + EYE - t.y; this.grounded = low > -.03;
     if (low > 0) { rig.y += low; if (this.vel.y < 0) this.vel.y = 0; t.y += low; }
-    for (const [dy, r] of [[-.02, .17], [-.45, .22]]) { p.set(t.x, t.y + dy, t.z); const c = resolve(p, r, true); if (c) { const ox = p.x - t.x, oy = p.y - t.y - dy, oz = p.z - t.z; rig.x += ox; rig.y += Math.max(0, oy); rig.z += oz; t.x += ox; t.z += oz; t.y += Math.max(0, oy); const into = this.vel.dot(c.normal); if (into < 0) this.vel.addScaledVector(c.normal, -into); if (c.normal.y > .6) this.grounded = true; } }
+    for (const [dy, r] of [[-.02, .17], [-.34, .20]]) { p.set(t.x, t.y + dy, t.z); const c = resolve(p, r, true); if (c) { const ox = p.x - t.x, oy = p.y - t.y - dy, oz = p.z - t.z; rig.x += ox; rig.y += Math.max(0, oy); rig.z += oz; t.x += ox; t.z += oz; t.y += Math.max(0, oy); const into = this.vel.dot(c.normal); if (into < 0) this.vel.addScaledVector(c.normal, -into); if (c.normal.y > .6) this.grounded = true; } }
     const r = Math.hypot(t.x, t.z); if (r > EDGE) { const k = (r - EDGE) / r; rig.x -= t.x * k; rig.z -= t.z * k; const out = (this.vel.x * t.x + this.vel.z * t.z) / r; if (out > 0) { this.vel.x -= t.x / r * out; this.vel.z -= t.z / r * out; } }
   }
 }

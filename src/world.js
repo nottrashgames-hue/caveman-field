@@ -42,11 +42,12 @@ function addHull(geo, mat) {
   }
   solids.push({ kind: 'stone', type: 'hull', c: mid, r, planes });
 }
-function addTrunk(x, y, z, r, h) { solids.push({ kind: 'wood', type: 'trunk', c: new THREE.Vector3(x, y + h / 2, z), r: h / 2 + r * 2, x, z, y0: y, h, rad: r }); }
+function addTrunk(x, y, z, r, h, tree) { solids.push({ tree, kind: 'wood', type: 'trunk', c: new THREE.Vector3(x, y + h / 2, z), r: h / 2 + r * 2, x, z, y0: y, h, rad: r }); }
 function addCapsule(a, b, rad) { solids.push({ kind: 'wood', type: 'cap', c: a.clone().add(b).multiplyScalar(.5), r: a.distanceTo(b) / 2 + rad, a, b, rad }); }
 
 function solidDist(s, p, n) {
   if (s.type === 'hull') { let m = -1e9; for (const q of s.planes) { const d = q.n.dot(p) - q.d; if (d > m) { m = d; n.copy(q.n); } } return m; }
+  if (s.type === 'stump') { n.set(p.x - s.x, 0, p.z - s.z); const d = n.length() || 1e-6, side = d - s.rad * (1 + .4 * Math.exp(-Math.max(0, p.y - s.y0) * 5)), top = p.y - s.y0 - s.h; if (top > side) { n.set(0, 1, 0); return top; } n.multiplyScalar(1 / d); return side; }
   if (s.type === 'trunk') {
     const t = Math.min(1, Math.max(0, (p.y - s.y0) / s.h)), flare = 1 + .55 * Math.exp(-Math.max(0, p.y - s.y0) * 5), rad = s.rad * flare * (1 - .85 * t);
     if (p.y > s.y0 + s.h) return 1e9; n.set(p.x - s.x, 0, p.z - s.z); const d = n.length() || 1e-6; n.multiplyScalar(1 / d); return d - rad;
@@ -55,16 +56,16 @@ function solidDist(s, p, n) {
 }
 
 /** Push a sphere out of the world. Returns the last thing it touched, or null. */
-export const hit = { normal: new THREE.Vector3(), kind: '' };
+export const hit = { normal: new THREE.Vector3(), kind: '', solid: null };
 export function resolve(p, r, skipGround) {
   let touched = null;
   for (let k = 0; k < 3; k++) {
     let any = false;
     for (const s of solids) {
       if (_v.copy(p).sub(s.c).lengthSq() > (s.r + r) ** 2) continue;
-      const d = solidDist(s, p, _n); if (d < r) { p.addScaledVector(_n, r - d); hit.normal.copy(_n); hit.kind = s.kind; touched = hit; any = true; }
+      const d = solidDist(s, p, _n); if (d < r) { p.addScaledVector(_n, r - d); hit.normal.copy(_n); hit.kind = s.kind; hit.solid = s; touched = hit; any = true; }
     }
-    if (!skipGround) { const g = groundAt(p.x, p.z); groundNormal(p.x, p.z, _n); const d = (p.y - g) * _n.y; if (d < r) { p.y += (r - d) / _n.y; hit.normal.copy(_n); hit.kind = 'ground'; touched = hit; any = true; } }
+    if (!skipGround) { const g = groundAt(p.x, p.z); groundNormal(p.x, p.z, _n); const d = (p.y - g) * _n.y; if (d < r) { p.y += (r - d) / _n.y; hit.normal.copy(_n); hit.kind = 'ground'; hit.solid = null; touched = hit; any = true; } }
     if (!any) break;
   }
   return touched;
@@ -154,19 +155,21 @@ export function buildWorld(scene, W, tex, renderer) {
   };
   const ground = new THREE.Mesh(tg, tm); ground.receiveShadow = true; ground.renderOrder = 2; ground.name = 'Ground'; scene.add(ground, sky());
   // scatter
-  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), pos = new THREE.Vector3(), buckets = {}, taken = [];
-  const put = (name, x, z, sc, yaw, sink = 0, tiltX = 0, tiltZ = 0) => { const y = groundAt(x, z) - sink; pos.set(x, y, z); M.compose(pos, q.setFromEuler(e.set(tiltX, yaw, tiltZ)), s.setScalar(sc)); const sec = (Math.atan2(z, x) / Math.PI + 1) * 4 | 0; (buckets[name + ':' + sec] ||= []).push(M.clone()); return y; };
+  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), pos = new THREE.Vector3(), buckets = {}, taken = []; let last = '';
+  const put = (name, x, z, sc, yaw, sink = 0, tiltX = 0, tiltZ = 0) => { const y = groundAt(x, z) - sink; pos.set(x, y, z); M.compose(pos, q.setFromEuler(e.set(tiltX, yaw, tiltZ)), s.setScalar(sc)); const sec = (Math.atan2(z, x) / Math.PI + 1) * 4 | 0; (buckets[last = name + ':' + sec] ||= []).push(M.clone()); return y; };
   const clear = (x, z, d) => Math.abs(x - pathX(z)) > d + .6 && Math.hypot(x, z) > 7 && taken.every(t => Math.hypot(t[0] - x, t[1] - z) > d + t[2]);
-  const tree = (x, z, big) => { const k = big ? 'PineA' : 'PineB', sc = .85 + R() * .5, y = put(k, x, z, sc, R() * 6.28, .06, (R() - .5) * .08, (R() - .5) * .08); addTrunk(x, y, z, (big ? .17 : .13) * sc, (big ? 5.4 : 3.8) * sc); taken.push([x, z, 1.4]); };
+  const tree = (x, z, big) => { const k = big ? 'PineA' : 'PineB', sc = .85 + R() * .5, y = put(k, x, z, sc, R() * 6.28, .06, (R() - .5) * .08, (R() - .5) * .08); const L = buckets[last]; addTrunk(x, y, z, (big ? .17 : .13) * sc, (big ? 5.4 : 3.8) * sc, { name: k, key: last, i: L.length - 1, m: L[L.length - 1], x, z, sc }); taken.push([x, z, 1.4]); };
   for (let i = 0, c = 0; i < 400 && c < 12; i++) { const a = R() * 6.28, r = 9 + R() * 50, x = Math.cos(a) * r, z = Math.sin(a) * r; if (!clear(x, z, 2)) continue; const k = R() < .55 ? 'BoulderA' : 'BoulderB', sc = .55 + R() * .95; put(k, x, z, sc, R() * 6.28, -.12 * sc, (R() - .5) * .5, (R() - .5) * .5); addHull(geo[k], M); taken.push([x, z, 1.5 * sc]); c++; }
   for (let i = 0, c = 0; i < 500 && c < 26; i++) { const a = R() * 6.28, r = 14 + R() * 46, x = Math.cos(a) * r, z = Math.sin(a) * r; if (clear(x, z, 2.6)) { tree(x, z, R() < .6); c++; } }
   for (let i = 0, c = 0; i < 900 && c < 92; i++) { const a = R() * 6.28, r = 62 + R() * 36, x = Math.cos(a) * r, z = Math.sin(a) * r; if (clear(x, z, 1.3)) { tree(x, z, R() < .7); c++; } }
   for (const [x, z, yaw] of [[5.8, -9.5, .7], [-17, 21, 2.1], [30, 12, -.4]]) { const y = put('Log', x, z, 1.15, yaw, .04), d = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(1.3 * 1.15), c = new THREE.Vector3(x, y + .2, z); addCapsule(c.clone().sub(d), c.clone().add(d), .245); taken.push([x, z, 1.6]); }
   for (const t of taken.slice()) if (R() < .5) { const a = R() * 6.28, r = t[2] * .7 + .35; put('Fern', t[0] + Math.cos(a) * r, t[1] + Math.sin(a) * r, .7 + R() * .6, R() * 6.28, .02); }
-  for (const [k, L] of Object.entries(buckets)) { const name = k.split(':')[0], im = new THREE.InstancedMesh(geo[name], /Boulder|Log/.test(name) ? mat : leafy, L.length); L.forEach((m, i) => im.setMatrixAt(i, m)); im.computeBoundingSphere(); im.receiveShadow = true; im.name = name; scene.add(im); out.trees.push(im); }
+  for (const [k, L] of Object.entries(buckets)) { const name = k.split(':')[0], im = new THREE.InstancedMesh(geo[name], /Boulder|Log/.test(name) ? mat : leafy, L.length); L.forEach((m, i) => im.setMatrixAt(i, m)); im.computeBoundingSphere(); im.receiveShadow = true; im.name = name; scene.add(im); out.trees.push(im); for (const s of solids) if (s.tree?.key === k) s.tree.im = im; }
+  out.leafy = leafy; out.geo = geo;
   // only what stands near you casts a shadow: a handful of invisible stand-ins, refilled as you move
   const all = Object.entries(buckets).flatMap(([k, L]) => L.map(m => ({ n: k.split(':')[0], m, x: m.elements[12], z: m.elements[14] }))), ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), stand = {}, at = new THREE.Vector3(1e9, 0, 0);
   for (const n of new Set(all.map(t => t.n))) { const im = stand[n] = new THREE.InstancedMesh(geo[n], ghost, 14); im.castShadow = true; im.frustumCulled = false; im.count = 0; scene.add(im); }
+  out.noShade = t => { const i = all.findIndex(o => o.m === t.m); if (i >= 0) all.splice(i, 1); at.set(1e9, 0, 0); };
   out.shadeNear = p => { if (at.distanceTo(p) < 1.5) return; at.copy(p); for (const n in stand) stand[n].count = 0; for (const t of all) { const im = stand[t.n], reach = /Pine/.test(t.n) ? 13 : 10; if (im.count < 14 && Math.hypot(t.x - p.x, t.z - p.z) < reach) im.setMatrixAt(im.count++, t.m); } for (const n in stand) { stand[n].instanceMatrix.needsUpdate = true; stand[n].visible = stand[n].count > 0; } };
   // far ridge
   const rg = [], seg = 72; for (let i = 0; i < seg; i++) for (const [r, h] of [[118, 6], [150, 20], [205, 34], [250, 0]]) { const a = i / seg * 6.2832, w = r + Math.sin(i * 2.4) * 7; rg.push(Math.cos(a) * w, h * (.72 + .5 * Math.abs(Math.sin(a * 3.5 + r)) + .28 * R()) - 2, Math.sin(a) * w); }

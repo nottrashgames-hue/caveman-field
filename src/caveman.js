@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { crisp } from './world.js';
 
-export const K = 1.15, EYE = .6215 * K;              // his scale, and how high his eyes sit when his base is on the ground
+export const K = .95, EYE = .715, GAP = EYE - .6215 * K;   // his scale; how high you see from; how far his own eyes sit below that. K changes his looks only, never how you move
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 const X = V(1, 0, 0), Y = V(0, 1, 0), FLIP = Q().setFromAxisAngle(Y, Math.PI);
 const m4 = new THREE.Matrix4(), a = V(), b = V(), c = V(), d = V(), e = V(), q = Q(), q2 = Q(), x = V(), y = V(), z = V();
@@ -40,7 +40,7 @@ export class Caveman {
   update(dt, eye, camQ, hands, seat, lean = 0, bodyYaw) {
     const hq = q.copy(camQ).multiply(FLIP), headQ = hq.clone(); a.set(0, 0, 1).applyQuaternion(headQ); b.set(0, 1, 0).applyQuaternion(headQ); if (Math.abs(a.y) > .75) a.addScaledVector(b, a.y > 0 ? -1 : 1);
     const want = bodyYaw ?? Math.atan2(a.x, a.z); let dy = want - this.yaw; dy -= Math.round(dy / 6.28319) * 6.28319; this.yaw += dy * (Math.abs(dy) > 1.2 ? 1 : 1 - Math.exp(-dt * 11));
-    this.root.quaternion.setFromAxisAngle(Y, this.yaw); c.copy(this.eye).applyQuaternion(headQ); d.copy(this.headRest).applyQuaternion(this.root.quaternion); this.root.position.copy(eye).sub(c).sub(d); const nod = this.root.position.y - seat; this.root.position.y = seat; this.bone.Head.position.copy(this.rest.Head.p);
+    this.root.quaternion.setFromAxisAngle(Y, this.yaw); c.copy(this.eye).applyQuaternion(headQ); d.copy(this.headRest).applyQuaternion(this.root.quaternion); this.root.position.copy(eye).sub(c).sub(d); this.root.position.y -= GAP; const nod = this.root.position.y - seat; this.root.position.y = seat; this.bone.Head.position.copy(this.rest.Head.p);
     this.bone.Body.quaternion.copy(this.rest.Body.q).multiply(q.setFromAxisAngle(X, lean)); this.root.updateMatrixWorld(true);
     this.bone.Head.getWorldPosition(a); a.y += nod; this.bone.Head.position.copy(this.bone.Head.parent.worldToLocal(a)); this.bone.Head.updateWorldMatrix(false, false);
     this.#setWorldQ(this.bone.Head, q.copy(headQ).multiply(this.headQ));
@@ -49,8 +49,10 @@ export class Caveman {
   }
   #armIK(S, h, s, dt) {
     const r = this.arm[S], U = this.bone['UpperArm' + S], F = this.bone['ForeArm' + S], H = this.bone['Hand' + S];
-    const hq = h.quat.clone().multiply(q.copy(r.sq).invert()), wrist = r.sp.clone().applyQuaternion(hq).negate().add(h.pos), sh = U.getWorldPosition(V());
-    const dir = wrist.clone().sub(sh); let L = dir.length(); dir.multiplyScalar(1 / L); const max = (r.l1 + r.l2) * .995, k = Math.min(1.15, Math.max(1, L / max)), l1 = r.l1 * k, l2 = r.l2 * k; L = Math.min(L, (l1 + l2) * .999);
+    const hq = h.quat.clone().multiply(q.copy(r.sq).invert()), wrist = r.sp.clone().applyQuaternion(hq).negate().add(h.pos), sh = (U.position.copy(this.rest['UpperArm' + S].p), U.updateWorldMatrix(false, false), U.getWorldPosition(V()));
+    // reaching past his arm's length: first the shoulder follows, then the arm gives a little, so the hand is always where yours is
+    const over = sh.distanceTo(wrist) - (r.l1 + r.l2); if (over > 0) { sh.addScaledVector(V().copy(wrist).sub(sh).normalize(), Math.min(.12, over)); U.position.copy(U.parent.worldToLocal(a.copy(sh))); U.updateWorldMatrix(false, false); }
+    const dir = wrist.clone().sub(sh); let L = dir.length(); dir.multiplyScalar(1 / L); const max = (r.l1 + r.l2) * .995, k = Math.min(1.7, Math.max(1, L / max)), l1 = r.l1 * k, l2 = r.l2 * k; L = Math.min(L, (l1 + l2) * .999);
     F.position.copy(this.rest['ForeArm' + S].p).multiplyScalar(k); H.position.copy(this.rest['Hand' + S].p).multiplyScalar(k);
     const pole = V(s * .62, -.55, -.56).applyQuaternion(this.root.quaternion); pole.addScaledVector(dir, -pole.dot(dir)).normalize();
     const co = Math.min(1, Math.max(-1, (l1 * l1 + L * L - l2 * l2) / (2 * l1 * L))), si = Math.sqrt(1 - co * co), elbow = sh.clone().addScaledVector(dir, l1 * co).addScaledVector(pole, l1 * si), n = V().crossVectors(dir, pole).multiplyScalar(s).normalize();

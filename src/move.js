@@ -8,11 +8,11 @@ const G = 9.8, JUMP = 1.12, MAX = 6.8;
 
 /** Gorilla-style movement: hands are solid, so pushing the ground pushes you. Nothing else moves you. */
 export class Mover {
-  constructor(rig) { this.rig = rig; this.vel = V(); this.grounded = false; this.hands = [0, 1].map(() => ({ last: V(), pos: V(), on: false, was: false, kind: '', slap: 0, ready: false })); this.hist = Array.from({ length: 7 }, V); this.hi = 0; this.prev = V(); this.slaps = []; this.speed = 0; }
+  constructor(rig) { this.rig = rig; this.vel = V(); this.grounded = false; this.hands = [0, 1].map(() => ({ last: V(), pos: V(), on: false, was: false, kind: '', slap: 0, ready: false, tool: false, tree: false })); this.hist = Array.from({ length: 7 }, V); this.hi = 0; this.prev = V(); this.slaps = []; this.speed = 0; }
   teleport(x, z) { this.rig.position.set(x, this.rig.position.y, z); this.vel.set(0, 0, 0); this.hands.forEach(h => h.ready = false); }
 
   /** Move a hand from where it was toward where it wants to be; stops on the first solid thing. */
-  #sweep(from, to, out) { d.copy(to).sub(from); const n = Math.min(14, Math.max(1, Math.ceil(d.length() / .035))); out.copy(from); d.multiplyScalar(1 / n); let c = null; for (let i = 0; i < n; i++) { out.add(d); const k = resolve(out, HAND_R); if (k) { c = k.kind; const into = d.dot(k.normal); if (into < 0) d.addScaledVector(k.normal, -into); } } return c; }
+  #sweep(from, to, out) { d.copy(to).sub(from); const n = Math.min(14, Math.max(1, Math.ceil(d.length() / .035))); out.copy(from); d.multiplyScalar(1 / n); let c = null; for (let i = 0; i < n; i++) { out.add(d); const k = resolve(out, HAND_R); if (k) { c = k.kind; this.tree = k.solid?.type === 'trunk'; const into = d.dot(k.normal); if (into < 0) d.addScaledVector(k.normal, -into); } } return c; }
 
   /** getHead(out), getHand(i,out): tracked world positions under the rig's current transform. */
   step(dt, getHead, getHand) {
@@ -26,8 +26,8 @@ export class Mover {
     for (let i = 0; i < 2; i++) {
       const h = this.hands[i]; if (!getHand(i, t)) { h.ready = h.on = h.was = false; h.kind = ''; continue; }
       if (!h.ready) { h.last.copy(t); resolve(h.last, HAND_R); h.ready = true; }
-      const tx = t.x, ty = t.y, tz = t.z; p.copy(t); p.y -= 2 * G * dt * dt; const kind = this.#sweep(h.last, p, h.pos); h.on = !!kind; h.kind = kind || '';
-      if (kind || h.was) { const from = h.was ? h.last : h.pos; if (kind) { w.x += from.x - tx; w.y += from.y - ty; w.z += from.z - tz; n++; if (!h.was) { const v = Math.hypot(tx - h.last.x, ty - h.last.y, tz - h.last.z) / dt; this.slaps.push({ i, kind, v, pos: h.pos.clone() }); } } }
+      const tx = t.x, ty = t.y, tz = t.z; p.copy(t); p.y -= 2 * G * dt * dt; const kind = this.#sweep(h.last, p, h.pos); h.on = !!kind; h.kind = kind || ''; h.tree = h.tool && !!kind && this.tree;      // a swung rock stops at the bark but does not shove you off
+      if (kind || h.was) { const from = h.was ? h.last : h.pos; if (kind) { if (!h.tree) { w.x += from.x - tx; w.y += from.y - ty; w.z += from.z - tz; n++; } if (!h.was) { const v = Math.hypot(tx - h.last.x, ty - h.last.y, tz - h.last.z) / dt; this.slaps.push({ i, kind, v, pos: h.pos.clone() }); } } }
     }
     if (n) { if (n === 2) w.multiplyScalar(.5); const m = w.length(); if (m > .45) w.multiplyScalar(.45 / m); rig.add(w); this.vel.set(0, 0, 0); this.#body(getHead); }
     // settle the hands where they really ended up

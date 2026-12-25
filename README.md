@@ -15,6 +15,8 @@ Open the page in a VR headset's browser and press **Enter VR**, or play on a com
 
 The models and textures are rebuilt by `tools/remodel.py` (Blender's `bpy` and numpy) from the assets in the first commit.
 
+Hit a tree with the rock, held or thrown, to carve into its trunk until it falls.
+
 Plain JavaScript with no build step: serve the folder with any static web server.
 Add `?emulate` to the address to try the VR mode without a headset.
 
